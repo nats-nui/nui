@@ -8,11 +8,13 @@ import about from "./about"
 import proto from "./proto"
 import object from "./object"
 import objectStore from "./objectStore"
+import subjects from "./subjects"
 
 
 export const handlers = [
 	...connection,
 	...messages,
+	...subjects,
 	...stream,
 	...consumer,
 	...kventry,
