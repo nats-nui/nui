@@ -33,7 +33,7 @@ export class SocketService {
 	// callback su errore
 	//onError?: (error: PayloadError) => void
 
-	constructor(options: SocketOptions = {}) {
+	constructor(options: SocketOptions = {}, private ownsProfileStatus: (id: string) => boolean = () => true) {
 		this.options = { ...optionsDefault, ...options }
 		this.websocket = null
 		this.reconnect = new Reconnect(this)
@@ -75,9 +75,9 @@ export class SocketService {
 	 * libera tutte le risorse
 	 */
 	clear(newCnnId: string = null) {
-		if (!this.websocket) return
-		this.websocket.close()
+		const socket = this.websocket
 		this.websocket = null
+		socket?.close()
 		if (newCnnId) this.cnnId = newCnnId
 		this.emitter.offAll()
 	}
@@ -85,13 +85,13 @@ export class SocketService {
 	/** 
 	 * chiude il socket e mantiene chiuso (usato nel logout)
 	 */
-	disconnect() {
+	disconnect(resetStatus = true) {
 		logSo.add({
 			type: MESSAGE_TYPE.INFO,
 			title: "WS-CONNECTIONS",
 			body: `disconnect`
 		})
-		changeConnectionStatus(this.cnnId, CNN_STATUS.UNDEFINED)
+		if (resetStatus) this.updateProfileStatus(CNN_STATUS.UNDEFINED)
 		this.cnnId = null
 		this.reconnect.enabled = false
 		this.reconnect.stop()
@@ -142,15 +142,16 @@ export class SocketService {
 		this.reconnect.tryZero()
 		this.emitter.emit(SS_EVENTS.WS_CONNECTION, this.websocket.readyState)
 		//this.onOpen?.()
-		changeConnectionStatus(this.cnnId, CNN_STATUS.RECONNECTING)
+		this.updateProfileStatus(CNN_STATUS.RECONNECTING)
 	}
 
-	handleClose(_: CloseEvent) {
+	handleClose(e: CloseEvent) {
+		if (e.currentTarget != this.websocket) return
+		this.websocket = null
 		//console.log("socket:close")
 		this.emitter.emit(SS_EVENTS.WS_CONNECTION, WebSocket.CLOSED)
-		this.clear()
 		this.reconnect.start()
-		changeConnectionStatus(this.cnnId, CNN_STATUS.RECONNECTING)
+		this.updateProfileStatus(CNN_STATUS.RECONNECTING)
 	}
 
 	/** ricevo un messaggio dal BE */
@@ -176,7 +177,7 @@ export class SocketService {
 
 				//this.onStatus?.(payload)
 				this.emitter.emit(SS_EVENTS.NATS_STATUS, payload)
-				changeConnectionStatus(this.cnnId, payload.status)
+				this.updateProfileStatus(payload.status)
 
 				let body = `${payload.status}`
 				if (payload.error) { body += ` - ${payload.error}` }
@@ -218,12 +219,12 @@ export class SocketService {
 	}
 
 	//#endregion
-}
 
-function changeConnectionStatus(cnnId: string, status: CNN_STATUS) {
-	const cnn = cnnSo.getById(cnnId)
-	if (cnn?.status == status) return
-	cnnSo.update({ id: cnnId, status })
+	private updateProfileStatus(status: CNN_STATUS) {
+		const id = this.cnnId
+		if (!id || !this.ownsProfileStatus(id) || cnnSo.getById(id)?.status === status) return
+		cnnSo.update({ id, status })
+	}
 }
 
 export enum SS_EVENTS {
