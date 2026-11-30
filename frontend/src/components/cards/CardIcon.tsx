@@ -72,6 +72,10 @@ const CardIcon: FunctionComponent<Props> = ({
 			return <KvEntriesIcon className={className} style={style} />
 		case DOC_TYPE.KVENTRY:
 			return <KvEntryIcon className={className} style={style} />
+		case DOC_TYPE.OBJECTS:
+			return <BucketsIcon className={className} style={style} />
+		case DOC_TYPE.OBJECT:
+			return <BucketIcon className={className} style={style} />
 
 		case DOC_TYPE.LOGS:
 			return <LogIcon className={className} style={style} />
