@@ -1,14 +1,16 @@
 import FrameworkCard from "@/components/cards/FrameworkCard"
 import BucketsIcon from "@/icons/cards/BucketsIcon"
 import { ObjectsStore } from "@/stores/stacks/objects"
+import { ObjectStore } from "@/stores/stacks/objects/detail"
 import { cardCls } from "@/themes"
+import { DOC_TYPE, EDIT_STATE } from "@/types"
 import { CnnObject } from "@/types/Object"
 import { formatNumber } from "@/utils/string"
 import { dateShow } from "@/utils/time"
-import { FindInputHeader, OptionsCmp, VTable } from "@priolo/jack"
+import { Button, FindInputHeader, OptionsCmp, VTable } from "@priolo/jack"
 import { useStore } from "@priolo/jon"
 import dayjs from "dayjs"
-import { FunctionComponent, useEffect } from "react"
+import { ChangeEvent, FunctionComponent, useEffect, useRef } from "react"
 
 
 
@@ -21,15 +23,25 @@ const ObjectsListView: FunctionComponent<Props> = ({
 }) => {
 
 	const objectsSa = useStore(objectsSo)
+	const fileInput = useRef<HTMLInputElement>(null)
 
 	useEffect(() => {
 		objectsSo.fetchIfVoid()
 	}, [])
 
 	const handleSelect = (object: CnnObject) => objectsSo.select(object.name)
+	const handleUploadClick = () => fileInput.current?.click()
+	const handleUploadFile = (event: ChangeEvent<HTMLInputElement>) => {
+		const file = event.target.files?.[0]
+		if (!file) return
+		objectsSo.upload(file)
+		event.target.value = ""
+	}
 
 	const objects = objectsSo.getFiltered() ?? []
 	const deletedColumn = objects.some(object => object.deleted)
+	const isNewSelect = objectsSa.linked?.state.type == DOC_TYPE.OBJECT
+		&& (objectsSa.linked as ObjectStore).state.editState == EDIT_STATE.NEW
 
 	return <FrameworkCard
 		className={cardCls("buckets")}
@@ -44,6 +56,17 @@ const ObjectsListView: FunctionComponent<Props> = ({
 			<FindInputHeader
 				value={objectsSa.textSearch}
 				onChange={text => objectsSo.setTextSearch(text)}
+			/>
+			<input
+				ref={fileInput}
+				type="file"
+				hidden
+				onChange={handleUploadFile}
+			/>
+			<Button
+				children="UPLOAD"
+				select={isNewSelect}
+				onClick={handleUploadClick}
 			/>
 		</>}
 	>

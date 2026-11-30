@@ -1,11 +1,12 @@
 import objectsApi from "@/api/objects"
 import cnnSo from "@/stores/connections"
+import { MESSAGE_TYPE } from "@/stores/log/utils"
 import viewSetup, { ViewStore } from "@/stores/stacks/viewBase"
 import { BucketState } from "@/types/Bucket"
 import { CnnObject } from "@/types/Object"
 import { mixStores, StoreOf } from "@priolo/jon"
 import loadBaseSetup, { LoadBaseStore } from "../loadBase"
-import { buildObject } from "./utils/factory"
+import { buildObject, buildObjectNew } from "./utils/factory"
 
 
 
@@ -48,6 +49,10 @@ const setup = {
 			if (!name) return null
 			return store.state.all?.find(object => object.name == name)
 		},
+		getIndexByName(name: string, store?: ObjectsStore) {
+			if (!name) return -1
+			return store.state.all?.findIndex(object => object.name == name) ?? -1
+		},
 
 		getFiltered(_: void, store?: ObjectsStore) {
 			const text = store.state.textSearch?.toLocaleLowerCase()?.trim()
@@ -84,6 +89,32 @@ const setup = {
 		async fetchIfVoid(_: void, store?: ObjectsStore) {
 			if (store.state.all) return
 			await store.fetch()
+		},
+
+		upload(file: File, store?: ObjectsStore) {
+			if (!file) return
+			if (store.state.all?.some(object => object.name == file.name)) {
+				store.setSnackbar({
+					open: true,
+					type: MESSAGE_TYPE.ERROR,
+					timeout: 5000,
+					title: "UPLOAD FAILED",
+					body: `an object named "${file.name}" already exists`,
+				})
+				return
+			}
+			const view = buildObjectNew(store.state.connectionId, store.state.bucket, file)
+			store.state.group.addLink({ view, parent: store, anim: true })
+			store.setSelect(null)
+		},
+
+		update(payload: { object: CnnObject, previousName?: string }, store?: ObjectsStore) {
+			const { object, previousName } = payload
+			const all = [...(store.state.all ?? [])]
+			const index = store.getIndexByName(previousName ?? object.name)
+			if (index == -1) all.push(object)
+			else all[index] = object
+			store.setAll(all)
 		},
 
 		select(name: string, store?: ObjectsStore) {
