@@ -1,4 +1,4 @@
-import { CnnObject } from "@/types/Object"
+import { BucketObject } from "@/types/Object"
 import { buckets } from "./buckets"
 
 
@@ -9,7 +9,7 @@ export interface MockObjectContent {
 
 const objectExtensions = ["txt", "json", "png", "pdf", "bin"]
 
-export const objects: CnnObject[] = buckets.flatMap(bucket =>
+export const objects: BucketObject[] = buckets.flatMap(bucket =>
 	Array.from({ length: 5 }, (_, index) => {
 		const name = `object-${index + 1}.${objectExtensions[index]}`
 		return createMockObject(bucket.bucket, name, createMockContent(bucket.bucket, index))
@@ -29,7 +29,7 @@ export function objectKey(bucket: string, name: string): string {
 	return `${bucket}/${name}`
 }
 
-export function createMockObject(bucket: string, name: string, content: Blob): CnnObject {
+export function createMockObject(bucket: string, name: string, content: Blob): BucketObject {
 	const chunks = Math.max(1, Math.ceil(content.size / (128 * 1024)))
 	return {
 		name,

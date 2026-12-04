@@ -1,4 +1,4 @@
-export interface CnnObject {
+export interface BucketObject {
     name: string
     bucket: string
     nuid: string
@@ -9,16 +9,16 @@ export interface CnnObject {
     description?: string
     headers?: Record<string, string[]>
     metadata?: Record<string, string>
-    opts?: CnnObjectMetaOptions
+    opts?: BucketObjectMetaOptions
     deleted?: boolean
 }
 
-export interface CnnObjectMetaOptions {
-    link?: CnnObjectLink
+export interface BucketObjectMetaOptions {
+    link?: BucketObjectLink
     chunkSize?: number
 }
 
-export interface CnnObjectLink {
+export interface BucketObjectLink {
     bucket?: string
     name?: string
 }

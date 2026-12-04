@@ -27,6 +27,8 @@ payload    // file bytes. The filename is ignored
 The object name, description, and metadata are not read from the form.
 Use [UPDATE](./update.md) to change metadata after the upload.
 A later upload to the same name replaces the bytes and updates `size`.
+If the object store does not exist, the first valid upload creates it with the
+default JetStream configuration before storing the object.
 
 
 ### RESPONSE
@@ -34,8 +36,6 @@ A later upload to the same name replaces the bytes and updates `size`.
 
 
 ### ERRORS
-404 if the object store does not exist
-
 422 if the `payload` file field is missing
 
 [RESPONSE-ERROR](../errors/def/error.md)

@@ -1,6 +1,5 @@
-import { buckets } from "@/mocks/data/buckets"
 import { createMockObject, objectContents, objectKey, objects } from "@/mocks/data/objects"
-import { CnnObject } from "@/types/Object"
+import { BucketObject } from "@/types/Object"
 import { camelToSnake, snakeToCamel } from "@/utils/object"
 import { rest } from "msw"
 
@@ -14,10 +13,6 @@ function findObject(bucketName: string, objectName: string, showDeleted: boolean
 	)
 }
 
-function hasBucket(bucketName: string): boolean {
-	return buckets.some(bucket => bucket.bucket == bucketName)
-}
-
 function canShowDeleted(url: URL): boolean {
 	return url.searchParams.get("show_deleted") == "true"
 }
@@ -27,7 +22,6 @@ const handlers = [
 	/** INDEX */
 	rest.get("*/api/connection/:connectionId/obj/:bucketName/object", (req, res, ctx) => {
 		const bucketName = req.params.bucketName as string
-		if (!hasBucket(bucketName)) return res(ctx.status(404), ctx.json({ error: "object store not found" }))
 		const showDeleted = canShowDeleted(req.url)
 		const result = objects.filter(object =>
 			object.bucket == bucketName && (showDeleted || !object.deleted)
@@ -73,7 +67,7 @@ const handlers = [
 		const object = findObject(bucketName, objectName, canShowDeleted(req.url))
 		if (!object) return res(ctx.status(404), ctx.json({ error: "object not found" }))
 
-		const meta = snakeToCamel(await req.json()) as Partial<CnnObject>
+		const meta = snakeToCamel(await req.json()) as Partial<BucketObject>
 		const newName = meta.name || objectName
 		const renamed = newName != objectName
 		const duplicate = renamed && objects.some(item =>
@@ -105,7 +99,6 @@ const handlers = [
 	rest.post("*/api/connection/:connectionId/obj/:bucketName/object/:objectName/content", async (req, res, ctx) => {
 		const bucketName = req.params.bucketName as string
 		const objectName = req.params.objectName as string
-		if (!hasBucket(bucketName)) return res(ctx.status(404), ctx.json({ error: "object store not found" }))
 
 		const contentType = req.headers.get("content-type")
 		if (!contentType?.startsWith("multipart/form-data")) {

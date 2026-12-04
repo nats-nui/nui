@@ -1,10 +1,10 @@
 import FrameworkCard from "@/components/cards/FrameworkCard"
-import BucketsIcon from "@/icons/cards/BucketsIcon"
+import ObjectsIcon from "@/icons/cards/ObjectsIcon"
 import { ObjectsStore } from "@/stores/stacks/objects"
 import { ObjectStore } from "@/stores/stacks/objects/detail"
 import { cardCls } from "@/themes"
 import { DOC_TYPE, EDIT_STATE } from "@/types"
-import { CnnObject } from "@/types/Object"
+import { BucketObject } from "@/types/Object"
 import { formatNumber } from "@/utils/string"
 import { dateShow } from "@/utils/time"
 import { Button, FindInputHeader, OptionsCmp, VTable } from "@priolo/jack"
@@ -29,7 +29,7 @@ const ObjectsListView: FunctionComponent<Props> = ({
 		objectsSo.fetchIfVoid()
 	}, [])
 
-	const handleSelect = (object: CnnObject) => objectsSo.select(object.name)
+	const handleSelect = (object: BucketObject) => objectsSo.select(object.name)
 	const handleUploadClick = () => fileInput.current?.click()
 	const handleUploadFile = (event: ChangeEvent<HTMLInputElement>) => {
 		const file = event.target.files?.[0]
@@ -44,8 +44,8 @@ const ObjectsListView: FunctionComponent<Props> = ({
 		&& (objectsSa.linked as ObjectStore).state.editState == EDIT_STATE.NEW
 
 	return <FrameworkCard
-		className={cardCls("buckets")}
-		icon={<BucketsIcon />}
+		className={cardCls("objects")}
+		icon={<ObjectsIcon />}
 		styleBody={{ padding: 0 }}
 		store={objectsSo}
 		actionsRender={<>
@@ -70,37 +70,40 @@ const ObjectsListView: FunctionComponent<Props> = ({
 			/>
 		</>}
 	>
-		<VTable
-			items={objects}
-			props={[
-				{
-					label: "SIZE",
-					getShow: (object: CnnObject) => formatNumber(object.size),
-					getValue: (object: CnnObject) => object.size,
-					flex: .7,
-				},
-				{
-					label: "MODIFIED",
-					getShow: (object: CnnObject) => dateShow(object.mtime),
-					getValue: (object: CnnObject) => dayjs(object.mtime).valueOf(),
-				},
-				{
-					label: "CHUNKS",
-					getValue: (object: CnnObject) => object.chunks,
-					flex: .5,
-				},
-				...(deletedColumn ? [{
-					label: "DELETED",
-					getShow: (object: CnnObject) => object.deleted ? "YES" : "NO",
-					getValue: (object: CnnObject) => object.deleted ? 1 : 0,
-					flex: .5,
-				}] : []),
-			]}
-			propMain={{ getValue: (object: CnnObject) => object.name }}
-			selectId={objectsSa.select}
-			onSelectChange={handleSelect}
-			getId={(object: CnnObject) => object.name}
-		/>
+		{objectsSa.all && objects.length == 0
+			? <div className="jack-lbl-empty color-fg">EMPTY LIST</div>
+			: <VTable
+				items={objects}
+				props={[
+					{
+						label: "SIZE",
+						getShow: (object: BucketObject) => formatNumber(object.size),
+						getValue: (object: BucketObject) => object.size,
+						flex: .7,
+					},
+					{
+						label: "MODIFIED",
+						getShow: (object: BucketObject) => dateShow(object.mtime),
+						getValue: (object: BucketObject) => dayjs(object.mtime).valueOf(),
+					},
+					{
+						label: "CHUNKS",
+						getValue: (object: BucketObject) => object.chunks,
+						flex: .5,
+					},
+					...(deletedColumn ? [{
+						label: "DELETED",
+						getShow: (object: BucketObject) => object.deleted ? "YES" : "NO",
+						getValue: (object: BucketObject) => object.deleted ? 1 : 0,
+						flex: .5,
+					}] : []),
+				]}
+				propMain={{ getValue: (object: BucketObject) => object.name }}
+				selectId={objectsSa.select}
+				onSelectChange={handleSelect}
+				getId={(object: BucketObject) => object.name}
+			/>
+		}
 	</FrameworkCard>
 }
 

@@ -32,6 +32,10 @@
 	--accent: #9E7CF5;
 }
 
+[data-theme="redeye"] .card-objects {
+	--accent: #ff6d6d;
+}
+
 [data-theme="redeye"] .card-neutral {
 	--accent: #DEDEDE;
 }

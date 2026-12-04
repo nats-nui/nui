@@ -3,7 +3,7 @@ import cnnSo from "@/stores/connections"
 import { MESSAGE_TYPE } from "@/stores/log/utils"
 import viewSetup, { ViewStore } from "@/stores/stacks/viewBase"
 import { BucketState } from "@/types/Bucket"
-import { CnnObject } from "@/types/Object"
+import { BucketObject } from "@/types/Object"
 import { mixStores, StoreOf } from "@priolo/jon"
 import loadBaseSetup, { LoadBaseStore } from "../loadBase"
 import { buildObject, buildObjectNew } from "./utils/factory"
@@ -17,7 +17,7 @@ const setup = {
 		connectionId: <string>null,
 		bucket: <BucketState>null,
 		select: <string>null,
-		all: <CnnObject[]>null,
+		all: <BucketObject[]>null,
 		textSearch: <string>null,
 
 		//#region VIEWBASE
@@ -108,7 +108,7 @@ const setup = {
 			store.setSelect(null)
 		},
 
-		update(payload: { object: CnnObject, previousName?: string }, store?: ObjectsStore) {
+		update(payload: { object: BucketObject, previousName?: string }, store?: ObjectsStore) {
 			const { object, previousName } = payload
 			const all = [...(store.state.all ?? [])]
 			const index = store.getIndexByName(previousName ?? object.name)
@@ -129,7 +129,7 @@ const setup = {
 	},
 
 	mutators: {
-		setAll: (all: CnnObject[]) => ({ all }),
+		setAll: (all: BucketObject[]) => ({ all }),
 		setSelect: (select: string) => ({ select }),
 		setTextSearch: (textSearch: string) => ({ textSearch }),
 	},

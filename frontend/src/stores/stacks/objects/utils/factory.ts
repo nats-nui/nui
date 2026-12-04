@@ -1,7 +1,7 @@
 import { buildStore } from "@/stores/docs/utils/factory"
 import { DOC_TYPE, EDIT_STATE } from "@/types"
 import { BucketState } from "@/types/Bucket"
-import { CnnObject } from "@/types/Object"
+import { BucketObject } from "@/types/Object"
 import { ObjectsState, ObjectsStore } from ".."
 import { ObjectState, ObjectStore } from "../detail"
 
@@ -19,7 +19,7 @@ export function buildObjects(connectionId: string, bucket: BucketState) {
 	} as ObjectsState) as ObjectsStore
 }
 
-export function buildObject(connectionId: string, bucket: BucketState, object: CnnObject) {
+export function buildObject(connectionId: string, bucket: BucketState, object: BucketObject) {
 	if (!connectionId || !bucket || !object) {
 		console.error("no param")
 		return null
@@ -38,7 +38,7 @@ export function buildObjectNew(connectionId: string, bucket: BucketState, file: 
 		console.error("no param")
 		return null
 	}
-	const object: CnnObject = {
+	const object: BucketObject = {
 		name: file.name,
 		bucket: bucket.bucket,
 		nuid: null,
@@ -56,7 +56,6 @@ export function buildObjectNew(connectionId: string, bucket: BucketState, file: 
 		connectionId,
 		bucket,
 		object,
-		draft: object,
 		uploadFile: file,
 	} as ObjectState) as ObjectStore
 }

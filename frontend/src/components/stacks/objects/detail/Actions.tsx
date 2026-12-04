@@ -1,7 +1,7 @@
 import DownloadIcon from "@/icons/DownloadIcon"
 import { ObjectStore } from "@/stores/stacks/objects/detail"
 import { EDIT_STATE } from "@/types"
-import { Button, OptionsCmp } from "@priolo/jack"
+import { Button, IconButton, OptionsCmp, TooltipWrapCmp } from "@priolo/jack"
 import { useStore } from "@priolo/jon"
 import { FunctionComponent } from "react"
 
@@ -12,19 +12,26 @@ interface Props {
 }
 
 const Actions: FunctionComponent<Props> = ({
-	store,
+	store: objectSo,
 }) => {
 
-	const state = useStore(store)
-	const handleDownload = () => store.download()
-	const handleDelete = () => store.delete()
-	const handleEdit = () => store.edit()
-	const handleSave = () => store.save()
-	const handleCancel = () => store.restore()
 
-	if (!state.object) return null
+	// STORE
+	useStore(objectSo)
 
-	if (state.editState != EDIT_STATE.READ) return <>
+
+	// HANDLERS
+	const handleDownload = () => objectSo.download()
+	const handleDelete = () => objectSo.delete()
+	const handleEdit = () => objectSo.setEditState(EDIT_STATE.EDIT)
+	const handleSave = () => objectSo.save()
+	const handleCancel = () => objectSo.restore()
+
+
+	// RENDER
+	if (!objectSo.state.object) return null
+
+	if (objectSo.state.editState != EDIT_STATE.READ) return <>
 		<div style={{ flex: 1 }} />
 		<Button
 			children="SAVE"
@@ -39,19 +46,20 @@ const Actions: FunctionComponent<Props> = ({
 	return <>
 		<OptionsCmp
 			style={{ marginLeft: 5 }}
-			store={store}
+			store={objectSo}
 		/>
 		<div style={{ flex: 1 }} />
 		<Button onClick={handleEdit}>
 			EDIT
 		</Button>
-		<Button onClick={handleDownload}>
-			<DownloadIcon style={{ width: 13, height: 13, marginRight: 4 }} />
-			DOWNLOAD
-		</Button>
 		<Button onClick={handleDelete}>
 			DELETE
 		</Button>
+		<TooltipWrapCmp content="DOWNLOAD FILE">
+			<IconButton onClick={handleDownload}>
+				<DownloadIcon />
+			</IconButton>
+		</TooltipWrapCmp >
 	</>
 }
 

@@ -1,5 +1,5 @@
 import FrameworkCard from "@/components/cards/FrameworkCard"
-import BucketIcon from "@/icons/cards/BucketIcon"
+import ObjectIcon from "@/icons/cards/ObjectIcon"
 import { ObjectStore } from "@/stores/stacks/objects/detail"
 import { cardCls } from "@/themes"
 import { AlertDialog } from "@priolo/jack"
@@ -18,16 +18,21 @@ const ObjectDetailView: FunctionComponent<Props> = ({
 	store,
 }) => {
 
-	useStore(store)
+	
+	// STORE
 	useStore(store.state.group)
 
+
+	// HOOKS
 	useEffect(() => {
-		store.fetchIfVoid()
+		store.fetch()
 	}, [])
 
+
+	// RENDER
 	return <FrameworkCard
-		className={cardCls("buckets", true)}
-		icon={<BucketIcon />}
+		className={cardCls("objects", true)}
+		icon={<ObjectIcon />}
 		store={store}
 		actionsRender={<Actions store={store} />}
 	>

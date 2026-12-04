@@ -81,7 +81,7 @@ const bucket: BucketState = {
 	compressed: false,
 }
 
-describe("Object preview store", () => {
+describe("Object detail store", () => {
 	beforeEach(() => {
 		apiMocks.get.mockReset()
 		apiMocks.download.mockReset()
@@ -89,19 +89,19 @@ describe("Object preview store", () => {
 		apiMocks.upload.mockReset()
 	})
 
-	it("loads metadata and preview content together", async () => {
+	it("loads object metadata and its content", async () => {
 		const store = createStore(objectSetup)
 		store.state.connectionId = "connection"
 		store.state.bucket = bucket
 		store.state.object = textObject
+		const blob = new Blob(["hello"], { type: "text/plain" })
 		apiMocks.get.mockResolvedValue(textObject)
-		apiMocks.download.mockResolvedValue(new Blob(["hello"], { type: "text/plain" }))
+		apiMocks.download.mockResolvedValue(blob)
 
 		await store.fetch()
 
-		expect(store.state.previewState).toBe("ready")
-		expect(store.state.previewKind).toBe("text")
-		expect(await store.state.previewBlob.text()).toBe("hello")
+		expect(store.state.object).toBe(textObject)
+		expect(store.state.previewBlob).toBe(blob)
 		expect(apiMocks.download).toHaveBeenCalledWith(
 			"connection",
 			"bucket",
@@ -111,63 +111,19 @@ describe("Object preview store", () => {
 		)
 	})
 
-	it("does not download content over 5 MiB", async () => {
-		const store = createStore(objectSetup)
-		store.state.connectionId = "connection"
-		store.state.bucket = bucket
-		store.state.object = { ...textObject, size: 5 * 1024 * 1024 + 1 }
-
-		await store.loadPreview()
-
-		expect(store.state.previewState).toBe("unavailable")
-		expect(store.state.previewError).toContain("5 MiB")
-		expect(apiMocks.download).not.toHaveBeenCalled()
-	})
-
-	it("keeps an unsupported Blob available for DOWNLOAD", async () => {
-		const store = createStore(objectSetup)
-		store.state.connectionId = "connection"
-		store.state.bucket = bucket
-		store.state.object = { ...textObject, name: "archive.zip", size: 4 }
-		const blob = new Blob(["data"], { type: "application/zip" })
-		apiMocks.download.mockResolvedValue(blob)
-
-		await store.loadPreview()
-
-		expect(store.state.previewState).toBe("unavailable")
-		expect(store.state.previewBlob).toBe(blob)
-		expect(store.state.previewKind).toBeNull()
-	})
-
-	it("previews an upload without downloading it", () => {
+	it("uploads a new file before saving its metadata", async () => {
 		const store = createStore(objectSetup)
 		const file = new File(["hello"], "notes.txt", { type: "text/plain" })
-		store.state.object = { ...textObject, size: file.size }
-		store.state.uploadFile = file
-		store.state.editState = EDIT_STATE.NEW
-
-		store.fetchIfVoid()
-
-		expect(store.state.previewState).toBe("ready")
-		expect(store.state.previewKind).toBe("text")
-		expect(store.state.previewBlob).toBe(file)
-		expect(apiMocks.download).not.toHaveBeenCalled()
-	})
-
-	it("uploads content and then saves metadata for a new object", async () => {
-		const store = createStore(objectSetup)
-		const file = new File(["hello"], "notes.txt", { type: "text/plain" })
-		const draft = {
+		const object = {
 			...textObject,
 			description: "uploaded note",
 			metadata: { source: "test" },
 		}
-		const saved = { ...draft, nuid: "saved-nuid", size: file.size }
+		const saved = { ...object, nuid: "saved-nuid", size: file.size }
 		store.state.connectionId = "connection"
 		store.state.bucket = bucket
-		store.state.object = draft
-		store.state.draft = draft
-		store.state.uploadFile = file
+		store.setObject(object)
+		store.setUploadFile(file)
 		store.state.editState = EDIT_STATE.NEW
 		apiMocks.upload.mockResolvedValue(undefined)
 		apiMocks.update.mockResolvedValue(saved)
@@ -193,53 +149,45 @@ describe("Object preview store", () => {
 			false,
 			expect.objectContaining({ store }),
 		)
-		expect(store.state.object).toBe(saved)
+		expect(store.state.object).toEqual(saved)
 		expect(store.state.editState).toBe(EDIT_STATE.READ)
-		expect(store.state.uploadFile).toBeNull()
+		expect(apiMocks.upload.mock.invocationCallOrder[0])
+			.toBeLessThan(apiMocks.update.mock.invocationCallOrder[0])
 	})
 
-	it("uses the original name as path while renaming an object", async () => {
+	it("uploads a replacement file before updating existing metadata", async () => {
 		const store = createStore(objectSetup)
+		const file = new File(["updated"], "notes.txt", { type: "text/plain" })
+		const object = { ...textObject, description: "updated content" }
+		const saved = { ...object, size: file.size, digest: "new-digest" }
 		store.state.connectionId = "connection"
 		store.state.bucket = bucket
-		store.state.object = textObject
-		store.edit()
-		store.updateDraft({ name: "renamed.txt", description: "renamed" })
-		const saved = { ...textObject, name: "renamed.txt", description: "renamed" }
+		store.setObject(object)
+		store.setEditState(EDIT_STATE.EDIT)
+		store.setUploadFile(file)
+		apiMocks.upload.mockResolvedValue(undefined)
 		apiMocks.update.mockResolvedValue(saved)
 
 		await store.save()
 
+		expect(apiMocks.upload).toHaveBeenCalledWith(
+			"connection",
+			"bucket",
+			"notes.txt",
+			file,
+			expect.objectContaining({ store }),
+		)
 		expect(apiMocks.update).toHaveBeenCalledWith(
 			"connection",
 			"bucket",
 			"notes.txt",
-			expect.objectContaining({ name: "renamed.txt", description: "renamed" }),
+			expect.objectContaining({ name: "notes.txt", description: "updated content" }),
 			false,
 			expect.objectContaining({ store }),
 		)
+		expect(apiMocks.upload.mock.invocationCallOrder[0])
+			.toBeLessThan(apiMocks.update.mock.invocationCallOrder[0])
 		expect(store.state.object).toBe(saved)
-	})
-
-	it("restores without mutating the original object", () => {
-		const store = createStore(objectSetup)
-		const original = {
-			...textObject,
-			metadata: { source: "original" },
-			headers: { "Content-Type": ["text/plain"] },
-		}
-		store.state.object = original
-
-		store.edit()
-		store.updateDraft({ metadata: { source: "edited" } })
-		store.state.draft.headers["Content-Type"][0] = "application/json"
-		store.restore()
-
 		expect(store.state.editState).toBe(EDIT_STATE.READ)
-		expect(store.state.draft).toBeNull()
-		expect(store.state.object).toBe(original)
-		expect(original.metadata).toEqual({ source: "original" })
-		expect(original.headers).toEqual({ "Content-Type": ["text/plain"] })
-		expect(apiMocks.update).not.toHaveBeenCalled()
 	})
 })

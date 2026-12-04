@@ -1,0 +1,47 @@
+.root {
+	border-radius: 5px;
+	padding: 5px;
+	background-color: #00000029;
+	min-height: 80px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+
+}
+
+.message {
+	font-size: 12px;
+	font-weight: 600;
+	opacity: 0.8;
+}
+
+
+.imagePreview {
+	display: block;
+	max-width: 100%;
+	object-fit: contain;
+}
+
+.pdfPreview {
+	border: 0;
+	height: 100%;
+	width: 100%;
+}
+
+.textPreview {
+	margin: 0px;
+	max-height: 420px;
+	overflow: auto;
+	padding: 8px 4px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-family: monospace;
+	font-size: 12px,
+}
+
+.vertical {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+

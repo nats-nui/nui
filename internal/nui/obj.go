@@ -1,11 +1,15 @@
 package nui
 
 import (
+	"errors"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -142,9 +146,16 @@ func (a *App) HandleDeleteObjStore(c *fiber.Ctx) error {
 }
 
 func (a *App) HandleListObjInfos(c *fiber.Ctx) error {
-	os, ok, err := a.objStoreOrFail(c, c.Params("bucket"))
+	js, ok, err := a.jsOrFail(c)
 	if !ok {
 		return err
+	}
+	os, err := js.ObjectStore(c.Context(), c.Params("bucket"))
+	if err != nil {
+		if errors.Is(err, jetstream.ErrBucketNotFound) {
+			return c.JSON([]*jetstream.ObjectInfo{})
+		}
+		return a.logAndFiberError(c, err, 500)
 	}
 	opts := []jetstream.ListObjectsOpt{}
 	if c.Query("show_deleted") == "true" {
@@ -152,7 +163,10 @@ func (a *App) HandleListObjInfos(c *fiber.Ctx) error {
 	}
 	objInfos, err := os.List(c.Context(), opts...)
 	if err != nil {
-		a.logAndFiberError(c, err, 500)
+		if errors.Is(err, jetstream.ErrNoObjectsFound) {
+			return c.JSON([]*jetstream.ObjectInfo{})
+		}
+		return a.logAndFiberError(c, err, 500)
 	}
 	return c.JSON(objInfos)
 }
@@ -213,17 +227,23 @@ func (a *App) HandleDownloadObj(c *fiber.Ctx) error {
 		return err
 	}
 	// fasthttp reads and closes the stream after the handler returns.
+	contentType := objInfo.Headers.Get("Content-Type")
+	if contentType == "" {
+		contentType = mime.TypeByExtension(filepath.Ext(objInfo.Name))
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	c.Set("Content-Type", contentType)
 	c.Set("Content-Length", strconv.FormatUint(objInfo.Size, 10))
 	return c.SendStream(objResult, int(objInfo.Size))
 }
 
 func (a *App) HandleUploadObj(c *fiber.Ctx) error {
-	os, ok, err := a.objStoreOrFail(c, c.Params("bucket"))
+	js, ok, err := a.jsOrFail(c)
 	if !ok {
 		return err
 	}
-	objMeta := jetstream.ObjectMeta{}
-	objMeta.Name = c.Params("object")
 	fh, err := c.FormFile("payload")
 	if err != nil {
 		return a.logAndFiberError(c, err, 422)
@@ -233,6 +253,26 @@ func (a *App) HandleUploadObj(c *fiber.Ctx) error {
 		return a.logAndFiberError(c, err, 500)
 	}
 	defer f.Close()
+	os, err := js.ObjectStore(c.Context(), c.Params("bucket"))
+	if err != nil {
+		if !errors.Is(err, jetstream.ErrBucketNotFound) {
+			return a.logAndFiberError(c, err, 500)
+		}
+		os, err = js.CreateObjectStore(c.Context(), jetstream.ObjectStoreConfig{
+			Bucket: c.Params("bucket"),
+		})
+		if err != nil {
+			return a.logAndFiberError(c, err, 500)
+		}
+	}
+	objMeta := jetstream.ObjectMeta{
+		Name: c.Params("object"),
+	}
+	if contentType := fh.Header.Get("Content-Type"); contentType != "" {
+		objMeta.Headers = nats.Header{
+			"Content-Type": []string{contentType},
+		}
+	}
 	_, err = os.Put(c.Context(), objMeta, f)
 	if err != nil {
 		return a.logAndFiberError(c, err, 500)

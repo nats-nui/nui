@@ -2,12 +2,12 @@ import logSo from "@/stores/log"
 import { MESSAGE_TYPE } from "@/stores/log/utils"
 import { LoadBaseStore } from "@/stores/stacks/loadBase"
 import ajax, { CallOptions } from "@/plugins/AjaxService"
-import { CnnObject } from "@/types/Object"
+import { BucketObject } from "@/types/Object"
 import { encodeUrl } from "@/plugins/AjaxService/utils"
 import { LOAD_STATE } from "@priolo/jack"
 
 
-type ObjectMeta = Partial<Pick<CnnObject, "name" | "description" | "headers" | "metadata" | "opts">>
+type ObjectMeta = Partial<Pick<BucketObject, "name" | "description" | "headers" | "metadata" | "opts">>
 
 /** INDEX */
 function index(
@@ -15,7 +15,7 @@ function index(
 	bucketName: string,
 	showDeleted = false,
 	opt?: CallOptions,
-): Promise<CnnObject[]> {
+): Promise<BucketObject[]> {
 	const query = showDeleted ? "?show_deleted=true" : ""
 	return ajax.get(`connection/${connectionId}/obj/${bucketName}/object${query}`, null, opt)
 }
@@ -27,7 +27,7 @@ function get(
 	objectName: string,
 	showDeleted = false,
 	opt?: CallOptions,
-): Promise<CnnObject> {
+): Promise<BucketObject> {
 	const query = showDeleted ? "?show_deleted=true" : ""
 	return ajax.get(`connection/${connectionId}/obj/${bucketName}/object/${objectName}${query}`, null, opt)
 }
@@ -40,7 +40,7 @@ function update(
 	meta: ObjectMeta,
 	showDeleted = false,
 	opt: CallOptions = {},
-): Promise<CnnObject> {
+): Promise<BucketObject> {
 	const data = {
 		name: meta.name,
 		description: meta.description,
