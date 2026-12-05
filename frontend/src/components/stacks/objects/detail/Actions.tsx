@@ -30,6 +30,7 @@ const Actions: FunctionComponent<Props> = ({
 
 	// RENDER
 	if (!objectSo.state.object) return null
+	const isDeleted = objectSo.state.object.deleted === true
 
 	if (objectSo.state.editState != EDIT_STATE.READ) return <>
 		<div style={{ flex: 1 }} />
@@ -48,18 +49,21 @@ const Actions: FunctionComponent<Props> = ({
 			style={{ marginLeft: 5 }}
 			store={objectSo}
 		/>
+		
 		<div style={{ flex: 1 }} />
-		<Button onClick={handleEdit}>
+		{!isDeleted && <Button onClick={handleEdit}>
 			EDIT
-		</Button>
-		<Button onClick={handleDelete}>
+		</Button>}
+
+		{!isDeleted && <Button onClick={handleDelete}>
 			DELETE
-		</Button>
-		<TooltipWrapCmp content="DOWNLOAD FILE">
+		</Button>}
+
+		{!isDeleted && <TooltipWrapCmp content="DOWNLOAD FILE">
 			<IconButton onClick={handleDownload}>
 				<DownloadIcon />
 			</IconButton>
-		</TooltipWrapCmp >
+		</TooltipWrapCmp >}
 	</>
 }
 

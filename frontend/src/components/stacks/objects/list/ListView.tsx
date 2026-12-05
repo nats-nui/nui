@@ -57,6 +57,11 @@ const ObjectsListView: FunctionComponent<Props> = ({
 				value={objectsSa.textSearch}
 				onChange={text => objectsSo.setTextSearch(text)}
 			/>
+			<Button
+				children="DELETED"
+				select={objectsSa.showDeleted}
+				onClick={() => objectsSo.toggleShowDeleted()}
+			/>
 			<input
 				ref={fileInput}
 				type="file"
@@ -90,15 +95,12 @@ const ObjectsListView: FunctionComponent<Props> = ({
 						label: "CHUNKS",
 						getValue: (object: BucketObject) => object.chunks,
 						flex: .5,
-					},
-					...(deletedColumn ? [{
-						label: "DELETED",
-						getShow: (object: BucketObject) => object.deleted ? "YES" : "NO",
-						getValue: (object: BucketObject) => object.deleted ? 1 : 0,
-						flex: .5,
-					}] : []),
+					}
 				]}
-				propMain={{ getValue: (object: BucketObject) => object.name }}
+				propMain={{
+					getValue: (object: BucketObject) => object.name,
+					getStyle: (object: BucketObject) => object.deleted ? { color: "var(--accent)" } : null,
+				}}
 				selectId={objectsSa.select}
 				onSelectChange={handleSelect}
 				getId={(object: BucketObject) => object.name}

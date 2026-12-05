@@ -1,5 +1,6 @@
 import { createStore } from "@priolo/jon"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import objectsApi from "@/api/objects"
 import type { BucketState } from "@/types/Bucket"
 import { STORAGE } from "@/types/Stream"
 import objectsSetup from "."
@@ -73,6 +74,32 @@ describe("Objects list store", () => {
 	beforeEach(() => {
 		factoryMocks.buildObject.mockReset()
 		factoryMocks.buildObjectNew.mockReset()
+		vi.mocked(objectsApi.index).mockReset().mockResolvedValue([])
+	})
+
+	it("reloads objects when the deleted-object filter changes", async () => {
+		const store = createStore(objectsSetup)
+		store.state.connectionId = "connection"
+		store.state.bucket = bucket
+
+		await store.toggleShowDeleted()
+		await store.toggleShowDeleted()
+
+		expect(objectsApi.index).toHaveBeenNthCalledWith(
+			1,
+			"connection",
+			"bucket",
+			true,
+			{ store, manageAbort: true },
+		)
+		expect(objectsApi.index).toHaveBeenNthCalledWith(
+			2,
+			"connection",
+			"bucket",
+			false,
+			{ store, manageAbort: true },
+		)
+		expect(store.state.showDeleted).toBe(false)
 	})
 
 	it("opens a new detail card for an uploaded file", () => {

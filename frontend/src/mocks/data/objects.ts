@@ -9,16 +9,24 @@ export interface MockObjectContent {
 
 const objectExtensions = ["txt", "json", "png", "pdf", "bin"]
 
-export const objects: BucketObject[] = buckets.flatMap(bucket =>
-	Array.from({ length: 5 }, (_, index) => {
+export const objects: BucketObject[] = buckets.flatMap(bucket => {
+	const bucketObjects = Array.from({ length: 5 }, (_, index) => {
 		const name = `object-${index + 1}.${objectExtensions[index]}`
 		return createMockObject(bucket.bucket, name, createMockContent(bucket.bucket, index))
 	})
-)
+	const deletedObject = {
+		...createMockObject(bucket.bucket, "deleted-object.txt", new Blob()),
+		size: 0,
+		chunks: 0,
+		deleted: true,
+	}
+	return [...bucketObjects, deletedObject]
+})
 
 export const objectContents = new Map<string, MockObjectContent>()
 
 objects.forEach(object => {
+	if (object.deleted) return
 	const index = Number(object.name.match(/\d+/)?.[0] ?? 1) - 1
 	objectContents.set(objectKey(object.bucket, object.name), {
 		blob: createMockContent(object.bucket, index),

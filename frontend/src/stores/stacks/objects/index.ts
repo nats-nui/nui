@@ -19,6 +19,7 @@ const setup = {
 		select: <string>null,
 		all: <BucketObject[]>null,
 		textSearch: <string>null,
+		showDeleted: false,
 
 		//#region VIEWBASE
 		width: 380,
@@ -78,7 +79,7 @@ const setup = {
 			const objects = await objectsApi.index(
 				s.state.connectionId,
 				s.state.bucket.bucket,
-				false,
+				s.state.showDeleted,
 				{ store, manageAbort: true },
 			)
 			s.setAll(objects)
@@ -88,6 +89,11 @@ const setup = {
 
 		async fetchIfVoid(_: void, store?: ObjectsStore) {
 			if (store.state.all) return
+			await store.fetch()
+		},
+
+		async toggleShowDeleted(_: void, store?: ObjectsStore) {
+			store.setShowDeleted(!store.state.showDeleted)
 			await store.fetch()
 		},
 
@@ -132,6 +138,7 @@ const setup = {
 		setAll: (all: BucketObject[]) => ({ all }),
 		setSelect: (select: string) => ({ select }),
 		setTextSearch: (textSearch: string) => ({ textSearch }),
+		setShowDeleted: (showDeleted: boolean) => ({ showDeleted }),
 	},
 }
 
