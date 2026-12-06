@@ -182,7 +182,7 @@ func (s *HubSuite) TestHub_HandleConnectionEvents() {
 	}()
 
 	require.EventuallyWithT(s.T(), func(c *assert.CollectT) {
-		assert.NotPanics(s.T(), func() {
+		assert.NotPanics(c, func() {
 			s.pool.Conn.StatusChangedCh[0] <- connection.ConnStatusChanged{Status: Disconnected}
 			s.pool.Conn.StatusChangedCh[0] <- connection.ConnStatusChanged{Status: Reconnected}
 		})
@@ -256,6 +256,7 @@ func (s *HubSuite) TestHub_HandleMetricsOnContextDone() {
 
 	// register new connection to simulate a closed socket
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	// Skip the initial connection status to get only the metrics response
 	s.hub.skipLastConnectionStatus = true
@@ -270,9 +271,14 @@ func (s *HubSuite) TestHub_HandleMetricsOnContextDone() {
 	}
 	req <- r
 
+	// Wait for the request to start metrics before cancelling the connection.
+	require.EventuallyWithT(s.T(), func(c *assert.CollectT) {
+		assert.NotNil(c, s.metrics.c)
+	}, 1*time.Second, time.Millisecond*20)
+	cancel()
+
 	// simulate closed ws to check metrics context is closed
 	require.EventuallyWithT(s.T(), func(c *assert.CollectT) {
-		cancel()
 		assert.True(c, s.metrics.ctxClosed)
 	}, 1*time.Second, time.Millisecond*20)
 
