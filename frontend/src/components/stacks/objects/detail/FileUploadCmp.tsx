@@ -1,32 +1,56 @@
+import { ObjectStore, PREVIEW_STATE } from "@/stores/stacks/objects/detail"
+import { CircularLoadingCmp } from "@priolo/jack"
 import { FunctionComponent, useEffect, useState } from "react"
 import cls from "./FileUploadCmp.module.css"
 import ImagePreview from "./ImagePreview"
 import TextPreview from "./TextPreview"
-import { CircularLoadingCmp } from "@priolo/jack"
 
 
 
 interface Props {
-	blob: Blob
+	objectSo: ObjectStore,
+
 }
 
 const FileUploadCmp: FunctionComponent<Props> = ({
-	blob,
+	objectSo,
 }) => {
 
+	const blob = objectSo.state.uploadFile ?? objectSo.state.previewBlob
+
+
 	// HOOKS
-	const url = useObjectUrl(blob)
+	const [url, setUrl] = useState<string>(null)
+	useEffect(() => {
+		console.log("FileUploadCmp: blob changed", blob)
+		if (!blob) {
+			setUrl(null)
+			return
+		}
+		const nextUrl = URL.createObjectURL(blob)
+		setUrl(nextUrl)
+		return () => URL.revokeObjectURL(nextUrl)
+	}, [blob])
+
 
 	// RENDER
-
 	let content: React.ReactNode = null
 	const mimeType = blob?.type
+	const state = objectSo.state.previewState
 
-	if (!blob) {
+	if (state == PREVIEW_STATE.LOADING) {
 		content = <div style={loadingBoxCss}>
 			<CircularLoadingCmp style={{ width: 16, height: 16, color: "rgba(0,0,0,.3)" }} />
 			<span className={cls.message}>LOADING ...</span>
 		</div>
+
+	} else if (state == PREVIEW_STATE.ERROR) {
+		content = <div className="jack-lbl-empty">
+			NO PREVIEW AVAILABLE
+		</div>
+	
+	} else if (!mimeType) {
+		content = null
 
 	} else if (mimeType.startsWith("image/")) {
 		content = <ImagePreview url={url} />
@@ -58,21 +82,3 @@ const loadingBoxCss: React.CSSProperties = {
 	alignItems: "center",
 	gap: 6,
 }
-
-function useObjectUrl(blob?: Blob): string {
-
-	const [url, setUrl] = useState<string>(null)
-
-	useEffect(() => {
-		if (!blob) {
-			setUrl(null)
-			return
-		}
-		const nextUrl = URL.createObjectURL(blob)
-		setUrl(nextUrl)
-		return () => URL.revokeObjectURL(nextUrl)
-	}, [blob])
-
-	return url
-}
-

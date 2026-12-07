@@ -116,9 +116,35 @@ describe("Objects list store", () => {
 
 		store.upload(file)
 
-		expect(factoryMocks.buildObjectNew).toHaveBeenCalledWith("connection", bucket, file)
+		expect(factoryMocks.buildObjectNew).toHaveBeenCalledWith("connection", bucket, file, [])
 		expect(addLink).toHaveBeenCalledWith({ view, parent: store, anim: true })
 		expect(store.state.select).toBeNull()
+	})
+
+	it("passes existing objects to buildObjectNew when uploading a file with an existing name", () => {
+		const store = createStore(objectsSetup)
+		const file = new File(["hello"], "notes.txt", { type: "text/plain" })
+		const view = { state: {} }
+		const addLink = vi.fn()
+		const existing = [{
+			name: "notes.txt",
+			bucket: "bucket",
+			nuid: "nuid",
+			size: 5,
+			mtime: "",
+			chunks: 1,
+		}]
+		store.state.connectionId = "connection"
+		store.state.bucket = bucket
+		store.state.all = existing
+		Object.assign(store.state, { group: { addLink } })
+		factoryMocks.buildObjectNew.mockReturnValue(view)
+
+		store.upload(file)
+
+		expect(factoryMocks.buildObjectNew).toHaveBeenCalledWith("connection", bucket, file, existing)
+		expect(addLink).toHaveBeenCalledWith({ view, parent: store, anim: true })
+		expect(viewSetupMock.mutators.setSnackbar).not.toHaveBeenCalled()
 	})
 
 	it("replaces the renamed object in the list", () => {

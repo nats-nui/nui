@@ -41,14 +41,14 @@ const TextPreview: FunctionComponent<Props> = ({
 		THE TEXT CONTENT COULD NOT BE DECODED.
 	</div>
 
-	return <>
+	return <div>
 		{truncated && <div className={cls.message}>
 			Showing the first {formatKiB(OBJECT_TEXT_PREVIEW_MAX_SIZE)} of this text file.
 		</div>}
 		<pre className={cls.textPreview}>
 			{text}
 		</pre>
-	</>
+	</div>
 }
 
 export default TextPreview

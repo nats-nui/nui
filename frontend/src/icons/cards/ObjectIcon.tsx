@@ -8,7 +8,7 @@ const ObjectIcon = (props) => (
 		{...props}
 	>
 		<path d="M4 16.3L11.5 20.5V12.4L4 8.2V16.3Z" fill="currentColor" />
-		<path d="M4 8.2V16.3L11.5 20.5L19 16.3V8.2L11.5 4L4 8.2ZM19 8.2L11.5 12.4M11.5 20.5V12.4M4 8.2L11.5 12.4" stroke-width="1.4" stroke-linejoin="round" />
+		<path d="M4 8.2V16.3L11.5 20.5L19 16.3V8.2L11.5 4L4 8.2ZM19 8.2L11.5 12.4M11.5 20.5V12.4M4 8.2L11.5 12.4" strokeWidth="1.4" strokeLinejoin="round" />
 	</svg>
 )
 

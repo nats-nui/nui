@@ -11,12 +11,20 @@ import loadBaseSetup from "../loadBase"
 
 
 
+export enum PREVIEW_STATE {
+	VOID = "void",
+	LOADING = "loading",
+	LOADED = "loaded",
+	ERROR = "error",
+}
+
 const setup = {
 
 	state: {
 		connectionId: <string>null,
 		bucket: <BucketState>null,
 		editState: EDIT_STATE.READ,
+		saving: false,
 
 		/** oggetto visualizzato */
 		object: <BucketObject>null,
@@ -25,6 +33,7 @@ const setup = {
 		uploadFile: <File>null,
 		/** il blob caricato dal BE */
 		previewBlob: <Blob>null,
+		previewState: <PREVIEW_STATE>PREVIEW_STATE.VOID,
 
 		//#region VIEWBASE
 		width: 390,
@@ -84,7 +93,7 @@ const setup = {
 				store.state.connectionId,
 				store.state.bucket.bucket,
 				store.state.object.name,
-				false,
+				true,
 				{ store, manageAbort: true },
 			)
 			store.setObject(object)
@@ -101,20 +110,24 @@ const setup = {
 			const bucketName = store.state.bucket?.bucket
 			if (!object?.name || !connectionId || !bucketName) return
 
-			const blob = await objectsApi.download(
-				connectionId,
-				bucketName,
-				object.name,
-				false,
-				{ store, manageAbort: true, loading: false, noError: true, },
-			)
-			store.setPreviewBlob(blob)
+			store.setPreviewState(PREVIEW_STATE.LOADING)
+			try {
+				const blob = await objectsApi.download(
+					connectionId,
+					bucketName,
+					object.name,
+					false,
+					{ store, manageAbort: true, loading: false, noError: true, },
+				)
+				store.setPreviewBlob(blob)
+				store.setPreviewState(PREVIEW_STATE.LOADED)
+			} catch (error) {
+				store.setPreviewBlob(null)
+				store.setPreviewState(PREVIEW_STATE.ERROR)
+			}
 		},
 
 		//#endregion
-
-
-		
 
 		async save(_: void, store?: ObjectStore) {
 
@@ -129,6 +142,8 @@ const setup = {
 			const name = store.state.object?.name
 			const meta = normalizeMeta({ ...store.state.object, name })
 
+			store.setSaving(true)
+			store.setSnackbar({ open: true, type: MESSAGE_TYPE.INFO, title: "SAVING", body: "... please wait.",})
 			if (!!store.state.uploadFile) {
 				await objectsApi.upload(
 					store.state.connectionId,
@@ -146,15 +161,16 @@ const setup = {
 				false,
 				{ store },
 			)
+			store.setSaving(false)
 
 			store.setObject(object)
 			store.setEditState(EDIT_STATE.READ)
-			store.setSnackbar({
-				open: true,
-				type: MESSAGE_TYPE.SUCCESS,
-				title: "SAVED",
-				body: "the object has been saved",
-			})
+			store.setSnackbar({ open: true, type: MESSAGE_TYPE.SUCCESS, title: "SAVED", body: "the object has been saved",})
+
+			// update the parent list
+			const parent = store.getParentList()
+			parent?.fetch()
+			parent?.setSelect(object.name)
 		},
 
 		restore(_: void, store?: ObjectStore) {
@@ -165,9 +181,6 @@ const setup = {
 			store.fetch()
 			store.setEditState(EDIT_STATE.READ)
 		},
-
-
-		
 
 		async download(_: void, store?: ObjectStore) {
 			const object = store.state.object
@@ -205,10 +218,11 @@ const setup = {
 				{ store },
 			)
 
+			// update the parent list and remove this view from the group
 			const parent = store.getParentList()
-			parent?.setAll(parent.state.all?.filter(item => item.name != object.name) ?? [])
 			parent?.setSelect(null)
 			store.state.group.remove({ view: store, anim: true })
+			parent?.fetch()
 
 			const snackbarStore = parent ?? store
 			snackbarStore.setSnackbar({
@@ -219,17 +233,14 @@ const setup = {
 				body: "the object has been removed",
 			})
 		},
-
-		// onRemoval(_: void, store?: ObjectStore) {
-		// 	store.clearPreview()
-		// 	viewSetup.actions.onRemoval(_, store)
-		// },
 	},
 
 	mutators: {
 		setEditState: (editState: EDIT_STATE) => ({ editState }),
+		setSaving: (saving: boolean) => ({ saving }),
 		setObject: (object: BucketObject) => ({ object }),
 		setPreviewBlob: (previewBlob: Blob) => ({ previewBlob }),
+		setPreviewState: (previewState: PREVIEW_STATE) => ({ previewState }),
 		setUploadFile: (uploadFile: File) => ({ uploadFile }),
 	},
 }

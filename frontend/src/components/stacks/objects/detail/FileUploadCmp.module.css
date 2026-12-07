@@ -34,7 +34,7 @@
 
 .textPreview {
 	margin: 0px;
-	max-height: 420px;
+	/* max-height: 420px; */
 	overflow: auto;
 	padding: 8px 4px;
 	white-space: pre-wrap;

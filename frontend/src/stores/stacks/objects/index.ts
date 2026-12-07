@@ -1,6 +1,5 @@
 import objectsApi from "@/api/objects"
 import cnnSo from "@/stores/connections"
-import { MESSAGE_TYPE } from "@/stores/log/utils"
 import viewSetup, { ViewStore } from "@/stores/stacks/viewBase"
 import { BucketState } from "@/types/Bucket"
 import { BucketObject } from "@/types/Object"
@@ -99,17 +98,7 @@ const setup = {
 
 		upload(file: File, store?: ObjectsStore) {
 			if (!file) return
-			if (store.state.all?.some(object => object.name == file.name)) {
-				store.setSnackbar({
-					open: true,
-					type: MESSAGE_TYPE.ERROR,
-					timeout: 5000,
-					title: "UPLOAD FAILED",
-					body: `an object named "${file.name}" already exists`,
-				})
-				return
-			}
-			const view = buildObjectNew(store.state.connectionId, store.state.bucket, file)
+			const view = buildObjectNew(store.state.connectionId, store.state.bucket, file, store.state.all)
 			store.state.group.addLink({ view, parent: store, anim: true })
 			store.setSelect(null)
 		},
@@ -143,6 +132,6 @@ const setup = {
 }
 
 const objectsSetup = mixStores(viewSetup, loadBaseSetup, setup)
-export interface ObjectsStore extends StoreOf<typeof objectsSetup> {}
+export interface ObjectsStore extends StoreOf<typeof objectsSetup> { }
 export type ObjectsState = ObjectsStore["state"]
 export default objectsSetup

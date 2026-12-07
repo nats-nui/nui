@@ -33,13 +33,13 @@ export function buildObject(connectionId: string, bucket: BucketState, object: B
 	} as ObjectState) as ObjectStore
 }
 
-export function buildObjectNew(connectionId: string, bucket: BucketState, file: File) {
+export function buildObjectNew(connectionId: string, bucket: BucketState, file: File, allObjects?: BucketObject[]) {
 	if (!connectionId || !bucket || !file) {
 		console.error("no param")
 		return null
 	}
 	const object: BucketObject = {
-		name: file.name,
+		name: buildUniqueObjectName(file.name, allObjects),
 		bucket: bucket.bucket,
 		nuid: null,
 		size: file.size,
@@ -58,4 +58,27 @@ export function buildObjectNew(connectionId: string, bucket: BucketState, file: 
 		object,
 		uploadFile: file,
 	} as ObjectState) as ObjectStore
+}
+
+/**
+ * Restituisce un nome univoco aggiungendo un indice incrementale se `name` esiste gia' in `allObjects`.
+ */
+function buildUniqueObjectName(name: string, allObjects?: BucketObject[]): string {
+	if (!allObjects?.length) return name
+	const existingNames = new Set(allObjects.map(object => object.name))
+	if (!existingNames.has(name)) return name
+
+	const lastSlash = name.lastIndexOf("/")
+	const lastDot = name.lastIndexOf(".")
+	const hasExtension = lastDot > lastSlash + 1
+	const base = hasExtension ? name.slice(0, lastDot) : name
+	const extension = hasExtension ? name.slice(lastDot) : ""
+
+	let index = 1
+	let candidate = `${base}_${index}${extension}`
+	while (existingNames.has(candidate)) {
+		index++
+		candidate = `${base}_${index}${extension}`
+	}
+	return candidate
 }

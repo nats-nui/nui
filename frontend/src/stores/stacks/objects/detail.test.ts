@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { EDIT_STATE } from "@/types"
 import type { BucketState } from "@/types/Bucket"
 import { STORAGE } from "@/types/Stream"
-import objectSetup from "./detail"
+import objectSetup, { PREVIEW_STATE } from "./detail"
 
 
 
@@ -190,4 +190,5 @@ describe("Object detail store", () => {
 		expect(store.state.object).toBe(saved)
 		expect(store.state.editState).toBe(EDIT_STATE.READ)
 	})
+
 })

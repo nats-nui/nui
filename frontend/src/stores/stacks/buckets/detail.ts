@@ -153,7 +153,7 @@ const setup = {
 			const detached = focusSo.state.shiftKey
 			const isOpen = store.getObjectsOpen()
 			const view = !isOpen ? buildObjects(store.state.connectionId, store.state.bucket) : null
-			store.state.group[detached ? "add" : "addLink"]({ view, parent: store, anim: true })
+			store.state.group?.[detached ? "add" : "addLink"]({ view, parent: store, anim: true })
 		},
 		/** apertura della CARD STREAM associata al BUCKET */
 		async openStream(_: void, store?: BucketStore) {

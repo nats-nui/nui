@@ -1,7 +1,7 @@
 import DownloadIcon from "@/icons/DownloadIcon"
 import { ObjectStore } from "@/stores/stacks/objects/detail"
 import { EDIT_STATE } from "@/types"
-import { Button, IconButton, OptionsCmp, TooltipWrapCmp } from "@priolo/jack"
+import { Button, CircularLoadingCmp, IconButton, OptionsCmp, TooltipWrapCmp } from "@priolo/jack"
 import { useStore } from "@priolo/jon"
 import { FunctionComponent } from "react"
 
@@ -30,7 +30,8 @@ const Actions: FunctionComponent<Props> = ({
 
 	// RENDER
 	if (!objectSo.state.object) return null
-	const isDeleted = objectSo.state.object.deleted === true
+
+	if (objectSo.state.saving) return null
 
 	if (objectSo.state.editState != EDIT_STATE.READ) return <>
 		<div style={{ flex: 1 }} />
@@ -43,13 +44,15 @@ const Actions: FunctionComponent<Props> = ({
 			onClick={handleCancel}
 		/>
 	</>
+	
+	const isDeleted = objectSo.state.object.deleted === true
 
 	return <>
 		<OptionsCmp
 			style={{ marginLeft: 5 }}
 			store={objectSo}
 		/>
-		
+
 		<div style={{ flex: 1 }} />
 		{!isDeleted && <Button onClick={handleEdit}>
 			EDIT

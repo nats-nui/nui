@@ -10,7 +10,7 @@ import { dateShow } from "@/utils/time"
 import { Button, FindInputHeader, OptionsCmp, VTable } from "@priolo/jack"
 import { useStore } from "@priolo/jon"
 import dayjs from "dayjs"
-import { ChangeEvent, FunctionComponent, useEffect, useRef } from "react"
+import { ChangeEvent, FunctionComponent, useEffect, useMemo, useRef } from "react"
 
 
 
@@ -22,13 +22,20 @@ const ObjectsListView: FunctionComponent<Props> = ({
 	store: objectsSo,
 }) => {
 
-	const objectsSa = useStore(objectsSo)
-	const fileInput = useRef<HTMLInputElement>(null)
 
+	// STORES
+	const objectsSa = useStore(objectsSo)
+
+
+	// HOOKS
+	const fileInput = useRef<HTMLInputElement>(null)
 	useEffect(() => {
 		objectsSo.fetchIfVoid()
 	}, [])
+	const objects = useMemo(() => objectsSo.getFiltered(), [objectsSa.textSearch, objectsSa.all]) 
 
+
+	// HANDLERS
 	const handleSelect = (object: BucketObject) => objectsSo.select(object.name)
 	const handleUploadClick = () => fileInput.current?.click()
 	const handleUploadFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -38,10 +45,9 @@ const ObjectsListView: FunctionComponent<Props> = ({
 		event.target.value = ""
 	}
 
-	const objects = objectsSo.getFiltered() ?? []
-	const deletedColumn = objects.some(object => object.deleted)
-	const isNewSelect = objectsSa.linked?.state.type == DOC_TYPE.OBJECT
-		&& (objectsSa.linked as ObjectStore).state.editState == EDIT_STATE.NEW
+
+	// RENDER
+	const isNewSelect = objectsSa.linked?.state.type == DOC_TYPE.OBJECT && (objectsSa.linked as ObjectStore).state.editState == EDIT_STATE.NEW
 
 	return <FrameworkCard
 		className={cardCls("objects")}
@@ -99,7 +105,8 @@ const ObjectsListView: FunctionComponent<Props> = ({
 				]}
 				propMain={{
 					getValue: (object: BucketObject) => object.name,
-					getStyle: (object: BucketObject) => object.deleted ? { color: "var(--accent)" } : null,
+					getStyle: (object: BucketObject, isSelected) => 
+						object.deleted ? { color: isSelected ? "var(--cmp-select-fg)" : "var(--accent)" } : null,
 				}}
 				selectId={objectsSa.select}
 				onSelectChange={handleSelect}

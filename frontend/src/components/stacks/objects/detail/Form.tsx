@@ -58,7 +58,6 @@ const Form: FunctionComponent<Props> = ({
 	const headers = Object.entries(objectSa.object.headers ?? {})
 	const metadata = Object.entries(objectSa.object.metadata ?? {})
 	const headerValues = Object.fromEntries(headers.map(([key, values]) => [key, values.join(", ")]))
-	const file = objectSa.uploadFile ?? objectSa.previewBlob
 
 	return <div className="jack-lyt-form">
 
@@ -143,19 +142,21 @@ const Form: FunctionComponent<Props> = ({
 		</TitleAccordion>}
 
 		<TitleAccordion title="PREVIEW">
-			{objectSa.editState == EDIT_STATE.EDIT && <div >
-				<input
+
+			{objectSa.editState == EDIT_STATE.EDIT && <>
+				<input hidden
 					ref={fileInput}
 					type="file"
-					hidden
 					onChange={handleReplaceFile}
 				/>
 				<Button style={{ textAlign: "center" }}
 					children="REPLACE"
 					onClick={handleReplaceClick}
 				/>
-			</div>}
-			<FileUploadCmp blob={file} />
+			</>}
+
+			<FileUploadCmp objectSo={objectSo} />
+			
 		</TitleAccordion>
 
 	</div>
