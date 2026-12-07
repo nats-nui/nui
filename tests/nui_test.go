@@ -800,6 +800,18 @@ func (s *NuiTestSuite) TestObjEntriesRest() {
 	r.JSON().Object().Value("bucket").String().IsEqual("bucket1")
 }
 
+func (s *NuiTestSuite) TestEmptyObjEntriesRest() {
+	e := s.e
+	connId := s.defaultConn()
+	s.emptyObjs("empty-bucket")
+	s.emptyKvs("kv-only-bucket")
+
+	e.GET("/api/connection/" + connId + "/obj/empty-bucket/object").
+		Expect().Status(http.StatusOK).JSON().Array().IsEmpty()
+	e.GET("/api/connection/" + connId + "/obj/kv-only-bucket/object").
+		Expect().Status(http.StatusOK).JSON().Array().IsEmpty()
+}
+
 func (s *NuiTestSuite) TestUpdateObjInfoRest() {
 	e := s.e
 	connId := s.defaultConn()
@@ -896,6 +908,14 @@ func (s *NuiTestSuite) TestObjContentRest() {
 	info.Value("bucket").String().IsEqual("bucket1")
 	info.Value("size").Number().IsEqual(len(payload))
 
+	// check that object headers are returned as the download Content-Type
+	e.POST("/api/connection/" + connId + "/obj/bucket1/object/note").
+		WithBytes([]byte(`{"name":"note","headers":{"Content-Type":["image/jpeg"]}}`)).
+		Expect().Status(http.StatusOK)
+	e.GET("/api/connection/" + connId + "/obj/bucket1/object/note/content").
+		Expect().Status(http.StatusOK).
+		Header("Content-Type").IsEqual("image/jpeg")
+
 	// check that the uploaded content matches
 	e.GET("/api/connection/" + connId + "/obj/bucket1/object/note/content").
 		Expect().Status(http.StatusOK).Body().IsEqual(string(payload))
@@ -907,13 +927,49 @@ func (s *NuiTestSuite) TestObjContentRest() {
 	e.GET("/api/connection/" + connId + "/obj/bucket1/object/note").
 		Expect().Status(http.StatusOK).JSON().Object().Value("size").Number().IsEqual(8)
 
-	// test that missing buckets and objects return 404
+	// test that missing objects return 404
 	e.GET("/api/connection/" + connId + "/obj/bucket1/object/missing/content").
 		Expect().Status(http.StatusNotFound)
 	e.GET("/api/connection/" + connId + "/obj/missing/object/obj1/content").
 		Expect().Status(http.StatusNotFound)
-	s.uploadObj(connId, "missing", "note", payload).Status(http.StatusNotFound)
 	s.uploadObj(connId, "bucket1", "note", nil).Status(http.StatusUnprocessableEntity)
+}
+
+func (s *NuiTestSuite) TestCreateObjOnFirstUploadRest() {
+	e := s.e
+	connId := s.defaultConn()
+	const bucket = "lazy-bucket"
+	_ = s.js.DeleteObjectStore(s.ctx, bucket)
+	defer func() {
+		_ = s.js.DeleteObjectStore(s.ctx, bucket)
+	}()
+	s.emptyKvs(bucket)
+
+	e.GET("/api/connection/" + connId + "/obj/" + bucket + "/object").
+		Expect().Status(http.StatusOK).JSON().Array().IsEmpty()
+
+	payload := []byte("first upload")
+	s.uploadObj(connId, bucket, "note.txt", payload).Status(http.StatusOK)
+
+	e.GET("/api/connection/" + connId + "/obj/" + bucket).Expect().
+		Status(http.StatusOK).JSON().Object().Value("bucket").IsEqual(bucket)
+	e.GET("/api/connection/" + connId + "/obj/" + bucket + "/object").
+		Expect().Status(http.StatusOK).JSON().Array().Length().IsEqual(1)
+	e.GET("/api/connection/" + connId + "/obj/" + bucket + "/object/note.txt").
+		Expect().Status(http.StatusOK).JSON().Object().
+		Value("size").Number().IsEqual(len(payload))
+	e.GET("/api/connection/" + connId + "/obj/" + bucket + "/object/note.txt/content").
+		Expect().Status(http.StatusOK).Body().IsEqual(string(payload))
+}
+
+func (s *NuiTestSuite) TestInvalidUploadDoesNotCreateObjStoreRest() {
+	e := s.e
+	connId := s.defaultConn()
+	const bucket = "invalid-lazy-bucket"
+
+	s.uploadObj(connId, bucket, "note.txt", nil).Status(http.StatusUnprocessableEntity)
+	e.GET("/api/connection/" + connId + "/obj/" + bucket).
+		Expect().Status(http.StatusNotFound)
 }
 
 // uploadObj posts a multipart body. A nil payload sends no file field.

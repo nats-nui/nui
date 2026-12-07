@@ -14,6 +14,8 @@ import { KVEntriesStore } from "@/stores/stacks/kventry"
 import { KVEntryStore } from "@/stores/stacks/kventry/detail"
 import { ViewLogStore } from "@/stores/stacks/log"
 import { MessageStore } from "@/stores/stacks/message"
+import { ObjectsStore } from "@/stores/stacks/objects"
+import { ObjectStore } from "@/stores/stacks/objects/detail"
 import { StreamsStore } from "@/stores/stacks/streams"
 import { StreamStore } from "@/stores/stacks/streams/detail"
 import { StreamMessagesStore } from "@/stores/stacks/streams/messages"
@@ -47,6 +49,8 @@ import CnnMetricsView from "../stacks/connections/metrics/View"
 import { CnnMetricsStore } from "@/stores/stacks/connection/metrics"
 import ClientMetricsView from "../stacks/connections/clients/View"
 import { ClientMetricsStore } from "@/stores/stacks/connection/clients"
+import ObjectsListView from "../stacks/objects/list/ListView"
+import ObjectDetailView from "../stacks/objects/detail/View"
 
 
 
@@ -99,6 +103,10 @@ const PolymorphicCard: FunctionComponent<DocCmpProps> = ({
 				return <KVEntryListView store={view as KVEntriesStore} />
 			case DOC_TYPE.KVENTRY:
 				return <KvEntryDetailView store={view as KVEntryStore} />
+			case DOC_TYPE.OBJECTS:
+				return <ObjectsListView store={view as ObjectsStore} />
+			case DOC_TYPE.OBJECT:
+				return <ObjectDetailView store={view as ObjectStore} />
 
 			case DOC_TYPE.LOGS:
 				return <LogsView store={view as ViewLogStore} />

@@ -13,6 +13,7 @@ import { buildKVEntries } from "../kventry/utils/factory"
 import loadBaseSetup, { LoadBaseStore } from "../loadBase"
 import strApi from "@/api/streams"
 import { buildStream } from "../streams/utils/factory"
+import { buildObjects } from "../objects/utils/factory"
 
 
 
@@ -54,6 +55,7 @@ const setup = {
 		} as Partial<BucketsStore["state"]>) as BucketsStore,
 
 		getKVEntriesOpen: (_: void, store?: BucketStore) => store.state.linked?.state.type == DOC_TYPE.KVENTRIES,
+		getObjectsOpen: (_: void, store?: BucketStore) => store.state.linked?.state.type == DOC_TYPE.OBJECTS,
 	},
 
 	actions: {
@@ -72,6 +74,8 @@ const setup = {
 			store.state.docAniDisabled = true
 			if (options == DOC_TYPE.KVENTRIES) {
 				cnnStore.openKVEntries()
+			} else if (options == DOC_TYPE.OBJECTS) {
+				cnnStore.openObjects()
 			}
 			store.state.docAniDisabled = false
 		},
@@ -143,6 +147,13 @@ const setup = {
 			const isOpen = store.getKVEntriesOpen()
 			const view = !isOpen ? buildKVEntries(store.state.connectionId, store.state.bucket) : null
 			store.state.group[detached ? "add" : "addLink"]({ view, parent: store, anim: true })
+		},
+		/** apertura della CARD OBJECTS del BUCKET */
+		openObjects(_: void, store?: BucketStore) {
+			const detached = focusSo.state.shiftKey
+			const isOpen = store.getObjectsOpen()
+			const view = !isOpen ? buildObjects(store.state.connectionId, store.state.bucket) : null
+			store.state.group?.[detached ? "add" : "addLink"]({ view, parent: store, anim: true })
 		},
 		/** apertura della CARD STREAM associata al BUCKET */
 		async openStream(_: void, store?: BucketStore) {

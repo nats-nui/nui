@@ -17,6 +17,8 @@ import { FunctionComponent } from "react"
 import ConfigIcon from "../../icons/cards/ConfigIcon"
 import MetricsIcon from "@/icons/cards/MetricsIcon"
 import MetricClientIcon from "@/icons/cards/MetricClientIcon"
+import ObjectsIcon from "@/icons/cards/ObjectsIcon"
+import ObjectIcon from "@/icons/cards/ObjectIcon"
 
 
 
@@ -72,6 +74,10 @@ const CardIcon: FunctionComponent<Props> = ({
 			return <KvEntriesIcon className={className} style={style} />
 		case DOC_TYPE.KVENTRY:
 			return <KvEntryIcon className={className} style={style} />
+		case DOC_TYPE.OBJECTS:
+			return <ObjectsIcon className={className} style={style} />
+		case DOC_TYPE.OBJECT:
+			return <ObjectIcon className={className} style={style} />
 
 		case DOC_TYPE.LOGS:
 			return <LogIcon className={className} style={style} />
