@@ -12,30 +12,30 @@ type ObjectMeta = Partial<Pick<BucketObject, "name" | "description" | "headers" 
 /** INDEX */
 function index(
 	connectionId: string,
-	bucketName: string,
+	objectStoreName: string,
 	showDeleted = false,
 	opt?: CallOptions,
 ): Promise<BucketObject[]> {
 	const query = showDeleted ? "?show_deleted=true" : ""
-	return ajax.get(`connection/${connectionId}/obj/${bucketName}/object${query}`, null, opt)
+	return ajax.get(`connection/${connectionId}/obj/${objectStoreName}/object${query}`, null, opt)
 }
 
 /** GET */
 function get(
 	connectionId: string,
-	bucketName: string,
+	objectStoreName: string,
 	objectName: string,
 	showDeleted = false,
 	opt?: CallOptions,
 ): Promise<BucketObject> {
 	const query = showDeleted ? "?show_deleted=true" : ""
-	return ajax.get(`connection/${connectionId}/obj/${bucketName}/object/${objectName}${query}`, null, opt)
+	return ajax.get(`connection/${connectionId}/obj/${objectStoreName}/object/${objectName}${query}`, null, opt)
 }
 
 /** UPDATE METADATA */
 function update(
 	connectionId: string,
-	bucketName: string,
+	objectStoreName: string,
 	objectName: string,
 	meta: ObjectMeta,
 	showDeleted = false,
@@ -53,7 +53,7 @@ function update(
 	}
 	const query = showDeleted ? "?show_deleted=true" : ""
 	return ajax.post(
-		`connection/${connectionId}/obj/${bucketName}/object/${objectName}${query}`,
+		`connection/${connectionId}/obj/${objectStoreName}/object/${objectName}${query}`,
 		data,
 		{ ...opt, noSnake: true },
 	)
@@ -62,26 +62,26 @@ function update(
 /** DELETE */
 function remove(
 	connectionId: string,
-	bucketName: string,
+	objectStoreName: string,
 	objectName: string,
 	showDeleted = false,
 	opt?: CallOptions,
 ): Promise<void> {
 	const query = showDeleted ? "?show_deleted=true" : ""
-	return ajax.delete(`connection/${connectionId}/obj/${bucketName}/object/${objectName}${query}`, null, opt)
+	return ajax.delete(`connection/${connectionId}/obj/${objectStoreName}/object/${objectName}${query}`, null, opt)
 }
 
 /** DOWNLOAD CONTENT */
 async function download(
 	connectionId: string,
-	bucketName: string,
+	objectStoreName: string,
 	objectName: string,
 	showDeleted = false,
 	opt: CallOptions = {},
 ): Promise<Blob> {
 	const query = showDeleted ? "?show_deleted=true" : ""
 	const response = await sendContent(
-		`connection/${connectionId}/obj/${bucketName}/object/${objectName}/content${query}`,
+		`connection/${connectionId}/obj/${objectStoreName}/object/${objectName}/content${query}`,
 		{ method: "GET" },
 		opt,
 	)
@@ -91,7 +91,7 @@ async function download(
 /** UPLOAD CONTENT */
 async function upload(
 	connectionId: string,
-	bucketName: string,
+	objectStoreName: string,
 	objectName: string,
 	payload: Blob,
 	opt: CallOptions = {},
@@ -99,7 +99,7 @@ async function upload(
 	const data = new FormData()
 	data.append("payload", payload, objectName)
 	await sendContent(
-		`connection/${connectionId}/obj/${bucketName}/object/${objectName}/content`,
+		`connection/${connectionId}/obj/${objectStoreName}/object/${objectName}/content`,
 		{ method: "POST", body: data },
 		opt,
 	)

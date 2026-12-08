@@ -1,11 +1,11 @@
-import { createMockObject, objectContents, objectKey, objects } from "@/mocks/data/objects"
+import { createMockObject, getObjectData, objectKey } from "@/mocks/data/objects"
 import { BucketObject } from "@/types/Object"
 import { camelToSnake, snakeToCamel } from "@/utils/object"
 import { rest } from "msw"
 
 
 
-function findObject(bucketName: string, objectName: string, showDeleted: boolean) {
+function findObject(objects: BucketObject[], bucketName: string, objectName: string, showDeleted: boolean) {
 	return objects.find(object =>
 		object.bucket == bucketName
 		&& object.name == objectName
@@ -21,6 +21,7 @@ const handlers = [
 
 	/** INDEX */
 	rest.get("*/api/connection/:connectionId/obj/:bucketName/object", (req, res, ctx) => {
+		const { objects } = getObjectData(req.params.connectionId as string)
 		const bucketName = req.params.bucketName as string
 		const showDeleted = canShowDeleted(req.url)
 		const result = objects.filter(object =>
@@ -34,11 +35,12 @@ const handlers = [
 
 	/** DOWNLOAD CONTENT */
 	rest.get("*/api/connection/:connectionId/obj/:bucketName/object/:objectName/content", (req, res, ctx) => {
+		const { objects, contents } = getObjectData(req.params.connectionId as string)
 		const bucketName = req.params.bucketName as string
 		const objectName = req.params.objectName as string
-		const object = findObject(bucketName, objectName, canShowDeleted(req.url))
+		const object = findObject(objects, bucketName, objectName, canShowDeleted(req.url))
 		if (!object) return res(ctx.status(404), ctx.json({ error: "object not found" }))
-		const content = objectContents.get(objectKey(bucketName, objectName))
+		const content = contents.get(objectKey(bucketName, objectName))
 		if (!content) return res(ctx.status(404), ctx.json({ error: "object content not found" }))
 		return res(
 			ctx.status(200),
@@ -50,9 +52,10 @@ const handlers = [
 
 	/** GET */
 	rest.get("*/api/connection/:connectionId/obj/:bucketName/object/:objectName", (req, res, ctx) => {
+		const { objects } = getObjectData(req.params.connectionId as string)
 		const bucketName = req.params.bucketName as string
 		const objectName = req.params.objectName as string
-		const object = findObject(bucketName, objectName, canShowDeleted(req.url))
+		const object = findObject(objects, bucketName, objectName, canShowDeleted(req.url))
 		if (!object) return res(ctx.status(404), ctx.json({ error: "object not found" }))
 		return res(
 			ctx.status(200),
@@ -62,9 +65,10 @@ const handlers = [
 
 	/** UPDATE METADATA */
 	rest.post("*/api/connection/:connectionId/obj/:bucketName/object/:objectName", async (req, res, ctx) => {
+		const { objects, contents } = getObjectData(req.params.connectionId as string)
 		const bucketName = req.params.bucketName as string
 		const objectName = req.params.objectName as string
-		const object = findObject(bucketName, objectName, canShowDeleted(req.url))
+		const object = findObject(objects, bucketName, objectName, canShowDeleted(req.url))
 		if (!object) return res(ctx.status(404), ctx.json({ error: "object not found" }))
 
 		const meta = snakeToCamel(await req.json()) as Partial<BucketObject>
@@ -77,9 +81,9 @@ const handlers = [
 
 		if (renamed) {
 			const oldKey = objectKey(bucketName, objectName)
-			const content = objectContents.get(oldKey)
-			objectContents.delete(oldKey)
-			if (content) objectContents.set(objectKey(bucketName, newName), content)
+			const content = contents.get(oldKey)
+			contents.delete(oldKey)
+			if (content) contents.set(objectKey(bucketName, newName), content)
 		}
 
 		object.name = newName
@@ -97,6 +101,7 @@ const handlers = [
 
 	/** UPLOAD CONTENT */
 	rest.post("*/api/connection/:connectionId/obj/:bucketName/object/:objectName/content", async (req, res, ctx) => {
+		const { objects, contents } = getObjectData(req.params.connectionId as string)
 		const bucketName = req.params.bucketName as string
 		const objectName = req.params.objectName as string
 
@@ -122,23 +127,24 @@ const handlers = [
 		const object = createMockObject(bucketName, objectName, blob)
 		if (index == -1) objects.push(object)
 		else objects[index] = object
-		objectContents.set(objectKey(bucketName, objectName), { blob })
+		contents.set(objectKey(bucketName, objectName), { blob })
 
 		return res(ctx.status(200))
 	}),
 
 	/** DELETE */
 	rest.delete("*/api/connection/:connectionId/obj/:bucketName/object/:objectName", (req, res, ctx) => {
+		const { objects, contents } = getObjectData(req.params.connectionId as string)
 		const bucketName = req.params.bucketName as string
 		const objectName = req.params.objectName as string
-		const object = findObject(bucketName, objectName, canShowDeleted(req.url))
+		const object = findObject(objects, bucketName, objectName, canShowDeleted(req.url))
 		if (!object) return res(ctx.status(404), ctx.json({ error: "object not found" }))
 
 		object.deleted = true
 		object.size = 0
 		object.chunks = 0
 		object.mtime = new Date().toISOString()
-		objectContents.delete(objectKey(bucketName, objectName))
+		contents.delete(objectKey(bucketName, objectName))
 
 		return res(ctx.status(200))
 	}),

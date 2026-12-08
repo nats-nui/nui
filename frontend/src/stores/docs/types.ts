@@ -23,6 +23,8 @@ export enum DOC_TYPE {
 	KVENTRIES = "kventries",
 	KVENTRY = "kventry",
 
+	OBJECT_STORES = "object_stores",
+	OBJECT_STORE = "object_store",
 	OBJECTS = "objects",
 	OBJECT = "object",
 

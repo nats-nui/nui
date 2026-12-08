@@ -4,6 +4,7 @@ import RowButton from "@/components/rows/RowButton"
 import SendIcon from "@/icons/SendIcon"
 import SyncIcon from "@/icons/SyncIcon"
 import BucketsIcon from "@/icons/cards/BucketsIcon"
+import ObjectStoresIcon from "@/icons/cards/ObjectStoresIcon"
 import ConnectionIcon from "@/icons/cards/ConnectionIcon"
 import MessagesIcon from "@/icons/cards/MessagesIcon"
 import MetricsIcon from "@/icons/cards/MetricsIcon"
@@ -39,6 +40,7 @@ const CnnDetailView: FunctionComponent<Props> = ({
 	const handleSyncClick = () => cnnDetailSo.openSync()
 	const handleStreamsClick = () => cnnDetailSo.openStreams()
 	const handleBucketsClick = () => cnnDetailSo.openBuckets()
+	const handleObjectStoresClick = () => cnnDetailSo.openObjectStores()
 	const handleMetricsClick = () => cnnDetailSo.openMetrics()
 	const handleSendClick = (e: React.MouseEvent) => {
 		e.stopPropagation()
@@ -50,6 +52,7 @@ const CnnDetailView: FunctionComponent<Props> = ({
 	const isSyncOpen = cnnDetailSo.getSyncOpen()
 	const isStreamsOpen = cnnDetailSo.getStreamsOpen()
 	const isBucketsOpen = cnnDetailSo.getBucketsOpen()
+	const isObjectStoresOpen = cnnDetailSo.getObjectStoresOpen()
 	const isMetricsOpen = cnnDetailSo.getMetricsOpen()
 	const isNew = cnnDetailSa.editState == EDIT_STATE.NEW
 	const inRead = cnnDetailSa.editState == EDIT_STATE.READ
@@ -96,6 +99,13 @@ const CnnDetailView: FunctionComponent<Props> = ({
 				/>
 				<LinkButton
 					className="jack-focus-5"
+					icon={<ObjectStoresIcon />}
+					tooltip="OBJECT-STORE"
+					selected={isObjectStoresOpen}
+					onClick={handleObjectStoresClick}
+				/>
+				<LinkButton
+					className="jack-focus-6"
 					icon={<MetricsIcon />}
 					tooltip="METRICS"
 					selected={isMetricsOpen}
@@ -134,8 +144,15 @@ const CnnDetailView: FunctionComponent<Props> = ({
 				selected={isBucketsOpen}
 				onClick={handleBucketsClick}
 			/>
-			<RowButton style={{ marginBottom: 12 }}
+			<RowButton
 				className="jack-focus-5"
+				icon={<ObjectStoresIcon className="small-icon" />}
+				label="OBJECT STORES"
+				selected={isObjectStoresOpen}
+				onClick={handleObjectStoresClick}
+			/>
+			<RowButton style={{ marginBottom: 12 }}
+				className="jack-focus-6"
 				icon={<MetricsIcon className="small-icon" />}
 				label="METRICS"
 				selected={isMetricsOpen}

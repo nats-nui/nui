@@ -16,6 +16,8 @@ import logsSetup from "@/stores/stacks/log";
 import messageSetup, { MessageState } from "@/stores/stacks/message";
 import objectsSetup from "@/stores/stacks/objects";
 import objectSetup from "@/stores/stacks/objects/detail";
+import objectStoresSetup from "@/stores/stacks/objectStores";
+import objectStoreDetailSetup from "@/stores/stacks/objectStores/detail";
 import streamsSetup from "@/stores/stacks/streams";
 import streamSetup from "@/stores/stacks/streams/detail";
 import streamMessagesSetup from "@/stores/stacks/streams/messages";
@@ -53,6 +55,8 @@ export function buildStore<T extends ViewStore>(state: any, stateSerializzation?
 		[DOC_TYPE.BUCKET]: bucketSetup,
 		[DOC_TYPE.KVENTRIES]: kventriesSetup,
 		[DOC_TYPE.KVENTRY]: kventrySetup,
+		[DOC_TYPE.OBJECT_STORES]: objectStoresSetup,
+		[DOC_TYPE.OBJECT_STORE]: objectStoreDetailSetup,
 		[DOC_TYPE.OBJECTS]: objectsSetup,
 		[DOC_TYPE.OBJECT]: objectSetup,
 

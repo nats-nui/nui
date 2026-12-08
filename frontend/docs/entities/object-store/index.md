@@ -1,6 +1,10 @@
 ## INDEX
 List of all the object stores for a connection
 
+In the frontend, open **OBJECT STORES** from a connection to browse or manage
+object stores. Open an object store's detail to access its **OBJECTS**; these
+stores are separate from key-value buckets.
+
 
 ### URL
 ```

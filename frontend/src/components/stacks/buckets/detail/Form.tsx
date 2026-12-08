@@ -6,11 +6,11 @@ import { Source, STORAGE } from "@/types/Stream"
 import { Accordion, Component, EditList, EditStringRow, ElementDialog, IconToggle, ListDialog, NumberInput, StringUpRow, TextInput, TitleAccordion } from "@priolo/jack"
 import { useStore } from "@priolo/jon"
 import { FunctionComponent, useState } from "react"
+import { formatNumber } from "../../../../utils/string"
 import ToggleMaxBytesCmp from "../../../input/ToggleMaxBytesCmp"
 import ToggleMaxTimeCmp from "../../../input/ToggleMaxTimeCmp"
 import EditSourceCmp from "../../streams/detail/cmp/EditSourceCmp"
 import SourcesCmp from "../../streams/detail/cmp/SourcesCmp"
-import { formatNumber } from "../../../../utils/string"
 
 
 
@@ -34,11 +34,6 @@ const Form: FunctionComponent<Props> = ({
 	const handlePlacementPropChange = (prop: { [name: string]: any }) => {
 		const config = bucketSa.bucket.config
 		config.placement = { ...config.placement, ...prop }
-		bucketSo.setBucketConfig(config)
-	}
-	const handleMetadataPropChange = (metadata: { [name: string]: any }) => {
-		const config = bucketSa.bucket.config
-		config.metadata = metadata
 		bucketSo.setBucketConfig(config)
 	}
 	const handleRepublishPropChange = (prop: { [name: string]: any }) => {

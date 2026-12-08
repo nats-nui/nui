@@ -7,6 +7,7 @@ import bucket from "./bucket"
 import about from "./about"
 import proto from "./proto"
 import object from "./object"
+import objectStore from "./objectStore"
 
 
 export const handlers = [
@@ -19,4 +20,5 @@ export const handlers = [
 	...about,
 	...proto,
 	...object,
+	...objectStore,
 ]

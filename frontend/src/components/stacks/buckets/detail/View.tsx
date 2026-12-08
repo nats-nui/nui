@@ -3,7 +3,6 @@ import FrameworkCard from "@/components/cards/FrameworkCard"
 import RowButton from "@/components/rows/RowButton"
 import BucketIcon from "@/icons/cards/BucketIcon"
 import KvEntriesIcon from "@/icons/cards/KvEntriesIcon"
-import ObjectsIcon from "@/icons/cards/ObjectsIcon"
 import StreamIcon from "@/icons/cards/StreamIcon"
 import { BucketStore } from "@/stores/stacks/buckets/detail"
 import { cardCls } from "@/themes"
@@ -34,13 +33,11 @@ const BucketDetailView: FunctionComponent<Props> = ({
 
 	// HANDLER
 	const handleKVEntriesClick = () => bucketSo.openKVEntries()
-	const handleObjectsClick = () => bucketSo.openObjects()
 	const handleStreamClick = () => bucketSo.openStream()
 
 	// RENDER
 	const inRead = bucketSa.editState == EDIT_STATE.READ
 	const isKVEntriesSelect = bucketSo.getKVEntriesOpen()
-	const isObjectsSelect = bucketSo.getObjectsOpen()
 
 	return <FrameworkCard
 		className={cardCls("buckets", true)}
@@ -55,13 +52,6 @@ const BucketDetailView: FunctionComponent<Props> = ({
 					className="jack-focus-1"
 					selected={isKVEntriesSelect}
 					onClick={handleKVEntriesClick}
-				/>
-				<LinkButton
-					icon={<ObjectsIcon />}
-					tooltip="OBJECTS"
-					className="jack-focus-2"
-					selected={isObjectsSelect}
-					onClick={handleObjectsClick}
 				/>
 				<LinkButton
 					icon={<StreamIcon />}
@@ -79,14 +69,6 @@ const BucketDetailView: FunctionComponent<Props> = ({
 				className="jack-focus-1"
 				selected={isKVEntriesSelect}
 				onClick={handleKVEntriesClick}
-			/>
-			<RowButton
-				icon={<ObjectsIcon className="small-icon" />}
-				label="OBJECTS"
-				style={{ marginBottom: 13 }}
-				className="jack-focus-2"
-				selected={isObjectsSelect}
-				onClick={handleObjectsClick}
 			/>
 			<RowButton
 				icon={<StreamIcon className="small-icon" />}

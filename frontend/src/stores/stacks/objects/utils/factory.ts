@@ -1,13 +1,13 @@
 import { buildStore } from "@/stores/docs/utils/factory"
 import { DOC_TYPE, EDIT_STATE } from "@/types"
-import { BucketState } from "@/types/Bucket"
+import { ObjectStoreRef } from "@/types/ObjectStore"
 import { BucketObject } from "@/types/Object"
 import { ObjectsState, ObjectsStore } from ".."
 import { ObjectState, ObjectStore } from "../detail"
 
 
 
-export function buildObjects(connectionId: string, bucket: BucketState) {
+export function buildObjects(connectionId: string, bucket: ObjectStoreRef) {
 	if (!connectionId || !bucket) {
 		console.error("no param")
 		return null
@@ -19,7 +19,7 @@ export function buildObjects(connectionId: string, bucket: BucketState) {
 	} as ObjectsState) as ObjectsStore
 }
 
-export function buildObject(connectionId: string, bucket: BucketState, object: BucketObject) {
+export function buildObject(connectionId: string, bucket: ObjectStoreRef, object: BucketObject) {
 	if (!connectionId || !bucket || !object) {
 		console.error("no param")
 		return null
@@ -33,7 +33,7 @@ export function buildObject(connectionId: string, bucket: BucketState, object: B
 	} as ObjectState) as ObjectStore
 }
 
-export function buildObjectNew(connectionId: string, bucket: BucketState, file: File, allObjects?: BucketObject[]) {
+export function buildObjectNew(connectionId: string, bucket: ObjectStoreRef, file: File, allObjects?: BucketObject[]) {
 	if (!connectionId || !bucket || !file) {
 		console.error("no param")
 		return null
