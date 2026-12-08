@@ -1,7 +1,7 @@
 import objectsApi from "@/api/objects"
 import cnnSo from "@/stores/connections"
 import viewSetup, { ViewStore } from "@/stores/stacks/viewBase"
-import { BucketState } from "@/types/Bucket"
+import { ObjectStoreRef } from "@/types/ObjectStore"
 import { BucketObject } from "@/types/Object"
 import { mixStores, StoreOf } from "@priolo/jon"
 import loadBaseSetup, { LoadBaseStore } from "../loadBase"
@@ -14,7 +14,7 @@ const setup = {
 
 	state: {
 		connectionId: <string>null,
-		bucket: <BucketState>null,
+		bucket: <ObjectStoreRef>null,
 		select: <string>null,
 		all: <BucketObject[]>null,
 		textSearch: <string>null,

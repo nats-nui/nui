@@ -2,7 +2,7 @@ import objectsApi from "@/api/objects"
 import { MESSAGE_TYPE } from "@/stores/log/utils"
 import viewSetup, { type ViewStore } from "@/stores/stacks/viewBase"
 import { DOC_TYPE, EDIT_STATE } from "@/types"
-import type { BucketState } from "@/types/Bucket"
+import type { ObjectStoreRef } from "@/types/ObjectStore"
 import type { BucketObject } from "@/types/Object"
 import { utils } from "@priolo/jack"
 import { mixStores, StoreOf } from "@priolo/jon"
@@ -22,7 +22,7 @@ const setup = {
 
 	state: {
 		connectionId: <string>null,
-		bucket: <BucketState>null,
+		bucket: <ObjectStoreRef>null,
 		editState: EDIT_STATE.READ,
 		saving: false,
 

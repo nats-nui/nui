@@ -24,7 +24,7 @@ export function applyTheme(theme: ThemeType) {
 /** 
  * A card's color role: the theme determines the actual color.
  */
-export type CardAccent = "streams" | "messages" | "buckets" | "connections" | "consumers" | "metrics" | "objects" | "neutral"
+export type CardAccent = "streams" | "messages" | "buckets" | "connections" | "consumers" | "metrics" | "objects" | "objectstores" | "neutral"
 
 /** CSS classes of a card */
 export function cardCls(accent: CardAccent, filled = false): string {

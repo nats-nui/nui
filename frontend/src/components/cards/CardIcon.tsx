@@ -19,6 +19,8 @@ import MetricsIcon from "@/icons/cards/MetricsIcon"
 import MetricClientIcon from "@/icons/cards/MetricClientIcon"
 import ObjectsIcon from "@/icons/cards/ObjectsIcon"
 import ObjectIcon from "@/icons/cards/ObjectIcon"
+import ObjectStoresIcon from "@/icons/cards/ObjectStoresIcon"
+import ObjectStoreIcon from "@/icons/cards/ObjectStoreIcon"
 
 
 
@@ -74,6 +76,10 @@ const CardIcon: FunctionComponent<Props> = ({
 			return <KvEntriesIcon className={className} style={style} />
 		case DOC_TYPE.KVENTRY:
 			return <KvEntryIcon className={className} style={style} />
+		case DOC_TYPE.OBJECT_STORES:
+			return <ObjectStoresIcon className={className} style={style} />
+		case DOC_TYPE.OBJECT_STORE:
+			return <ObjectStoreIcon className={className} style={style} />
 		case DOC_TYPE.OBJECTS:
 			return <ObjectsIcon className={className} style={style} />
 		case DOC_TYPE.OBJECT:

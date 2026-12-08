@@ -1,5 +1,5 @@
 import { BucketObject } from "@/types/Object"
-import { buckets } from "./buckets"
+import { objectStoreNames } from "./objectStores"
 
 
 
@@ -9,13 +9,13 @@ export interface MockObjectContent {
 
 const objectExtensions = ["txt", "json", "png", "pdf", "bin"]
 
-export const objects: BucketObject[] = buckets.flatMap(bucket => {
+export const objects: BucketObject[] = objectStoreNames.flatMap(bucket => {
 	const bucketObjects = Array.from({ length: 5 }, (_, index) => {
 		const name = `object-${index + 1}.${objectExtensions[index]}`
-		return createMockObject(bucket.bucket, name, createMockContent(bucket.bucket, index))
+		return createMockObject(bucket, name, createMockContent(bucket, index))
 	})
 	const deletedObject = {
-		...createMockObject(bucket.bucket, "deleted-object.txt", new Blob()),
+		...createMockObject(bucket, "deleted-object.txt", new Blob()),
 		size: 0,
 		chunks: 0,
 		deleted: true,
@@ -32,6 +32,28 @@ objects.forEach(object => {
 		blob: createMockContent(object.bucket, index),
 	})
 })
+
+const dataByConnection = new Map<string, { objects: BucketObject[], contents: Map<string, MockObjectContent> }>()
+
+export function getObjectData(connectionId: string) {
+	let data = dataByConnection.get(connectionId)
+	if (!data) {
+		data = {
+			objects: objects.map(object => structuredClone(object)),
+			contents: new Map(objectContents),
+		}
+		dataByConnection.set(connectionId, data)
+	}
+	return data
+}
+
+export function removeStoreObjects(connectionId: string, bucket: string) {
+	const data = getObjectData(connectionId)
+	for (const object of data.objects) {
+		if (object.bucket == bucket) data.contents.delete(objectKey(bucket, object.name))
+	}
+	data.objects = data.objects.filter(object => object.bucket != bucket)
+}
 
 export function objectKey(bucket: string, name: string): string {
 	return `${bucket}/${name}`

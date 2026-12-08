@@ -51,6 +51,10 @@ import ClientMetricsView from "../stacks/connections/clients/View"
 import { ClientMetricsStore } from "@/stores/stacks/connection/clients"
 import ObjectsListView from "../stacks/objects/list/ListView"
 import ObjectDetailView from "../stacks/objects/detail/View"
+import ObjectStoresListView from "../stacks/objectStores/list/ListView"
+import ObjectStoreDetailView from "../stacks/objectStores/detail/View"
+import { ObjectStoresStore } from "@/stores/stacks/objectStores"
+import { ObjectStoreDetailStore } from "@/stores/stacks/objectStores/detail"
 
 
 
@@ -103,6 +107,10 @@ const PolymorphicCard: FunctionComponent<DocCmpProps> = ({
 				return <KVEntryListView store={view as KVEntriesStore} />
 			case DOC_TYPE.KVENTRY:
 				return <KvEntryDetailView store={view as KVEntryStore} />
+			case DOC_TYPE.OBJECT_STORES:
+				return <ObjectStoresListView store={view as ObjectStoresStore} />
+			case DOC_TYPE.OBJECT_STORE:
+				return <ObjectStoreDetailView store={view as ObjectStoreDetailStore} />
 			case DOC_TYPE.OBJECTS:
 				return <ObjectsListView store={view as ObjectsStore} />
 			case DOC_TYPE.OBJECT:

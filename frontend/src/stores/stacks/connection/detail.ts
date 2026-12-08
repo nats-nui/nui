@@ -4,6 +4,7 @@ import viewSetup, { ViewStore } from "@/stores/stacks/viewBase"
 import { Connection, DOC_TYPE, EDIT_STATE } from "@/types"
 import { mixStores, StoreOf } from "@priolo/jon"
 import { buildBuckets } from "../buckets/utils/factory"
+import { buildObjectStores } from "../objectStores/utils/factory"
 import { buildStreams } from "../streams/utils/factory"
 import { VIEW_SIZE } from "@priolo/jack"
 import { buildConnectionMessageSend, buildConnectionMessages, buildConnectionMetrics, buildConnectionSync } from "./utils/factory"
@@ -54,6 +55,7 @@ const setup = {
 		getSyncOpen: (_: void, store?: CnnDetailStore) => store.state.linked?.state.type == DOC_TYPE.SYNC,
 		getStreamsOpen: (_: void, store?: CnnDetailStore) => store.state.linked?.state.type == DOC_TYPE.STREAMS,
 		getBucketsOpen: (_: void, store?: CnnDetailStore) => store.state.linked?.state.type == DOC_TYPE.BUCKETS,
+		getObjectStoresOpen: (_: void, store?: CnnDetailStore) => store.state.linked?.state.type == DOC_TYPE.OBJECT_STORES,
 		getMetricsOpen: (_: void, store?: CnnDetailStore) => store.state.linked?.state.type == DOC_TYPE.CNN_METRICS,
 
 	},
@@ -76,6 +78,8 @@ const setup = {
 				cnnStore.openStreams()
 			} else if (options == DOC_TYPE.BUCKETS) {
 				cnnStore.openBuckets()
+			} else if (options == DOC_TYPE.OBJECT_STORES) {
+				cnnStore.openObjectStores()
 			}
 			store.state.docAniDisabled = false
 		},
@@ -112,6 +116,11 @@ const setup = {
 			const detached = focusSo.state.shiftKey
 			const isOpen = store.getBucketsOpen()
 			const view = !isOpen || detached ? buildBuckets(store.state.connection?.id) : null
+			store.state.group[detached ? "add" : "addLink"]({ view, parent: store, anim: true })
+		},
+		openObjectStores(_: void, store?: CnnDetailStore) {
+			const detached = focusSo.state.shiftKey
+			const view = !store.getObjectStoresOpen() || detached ? buildObjectStores(store.state.connection?.id) : null
 			store.state.group[detached ? "add" : "addLink"]({ view, parent: store, anim: true })
 		},
 		/** apertura CARD MESSAGE-SEND */
