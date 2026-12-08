@@ -15,16 +15,23 @@ class SocketPool {
 
 	/** cerca oppure crea una connessione e gli affibbbia questo ID */
 	async getOrCreate(key: string, cnnId: string): Promise<SocketService | undefined> {
+		const ss = this.getOrConnect(key, cnnId)
+		if (ss) await this.waitForConnection(ss)
+		return ss
+	}
+
+	getOrConnect(key: string, cnnId: string): SocketService | undefined {
 		if (!key || !cnnId) return
 		debounce(`ss::destroy::${key}`)
 		let ss = this.getById(key)
 		if (!ss) {
-			ss = new SocketService()
+			ss = new SocketService({}, id => {
+				const sharedKey = `global::${id}`
+				return key === sharedKey || !this.getById(sharedKey)
+			})
 			this.sockets[key] = ss
 			ss.connect(cnnId)
 		}
-		// Wait for the WebSocket to be connected
-		await this.waitForConnection(ss)
 		return ss
 	}
 
@@ -59,29 +66,24 @@ class SocketPool {
 		})
 	}
 
-	/** chiude la connessione ma non subito. Aspetta 2 secondi prima di farlo: non si sa mai! 
-	 * inoltre controlla che non sia gia' utilizzata da qualcun'altro
-	*/
-	destroy(key: string, delay: number = 2000) {
+	destroy(key: string, { shared = true, delay = 2000 } = {}) {
 		const ss = this.getById(key)
 		if (!ss) return
 		debounce(`ss::destroy::${key}`, () => {
-			// se lo usa qualcun'altro allora non lo eliminare
-			const result = utils.forEachViews(
+			const inUse = !!utils.forEachViews(
 				docsSo.getAllCards(),
 				view => view.state["connectionId"] == ss.cnnId || view.state["connection"]?.id == ss.cnnId,
 			)
-			if (!!result) return
-			this.destroyForce(key)
+			if (!shared || !inUse) this.destroyForce(key, !inUse)
 		}, delay)
 	}
 	/** forza la chiusura, utile per quando c'e' una modifica */
-	destroyForce(key: string) {
+	destroyForce(key: string, resetStatus = true) {
 		if (!key) return
 		const ss = this.getById(key)
 		if (!ss) return
 		debounce(`ss::destroy::${key}`)
-		ss.disconnect()
+		ss.disconnect(resetStatus)
 		delete this.sockets[key]
 	}
 
