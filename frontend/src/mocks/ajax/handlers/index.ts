@@ -6,6 +6,8 @@ import kventry from "./kventry"
 import bucket from "./bucket"
 import about from "./about"
 import proto from "./proto"
+import object from "./object"
+import objectStore from "./objectStore"
 
 
 export const handlers = [
@@ -17,4 +19,6 @@ export const handlers = [
 	...bucket,
 	...about,
 	...proto,
+	...object,
+	...objectStore,
 ]

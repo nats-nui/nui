@@ -5,10 +5,10 @@ import BucketIcon from "@/icons/cards/BucketIcon"
 import KvEntriesIcon from "@/icons/cards/KvEntriesIcon"
 import StreamIcon from "@/icons/cards/StreamIcon"
 import { BucketStore } from "@/stores/stacks/buckets/detail"
+import { cardCls } from "@/themes"
 import { EDIT_STATE } from "@/types"
 import { useStore } from "@priolo/jon"
 import { FunctionComponent, useEffect } from "react"
-import { cardCls } from "@/themes"
 import ActionsCmp from "./Actions"
 import Form from "./Form"
 
@@ -56,7 +56,7 @@ const BucketDetailView: FunctionComponent<Props> = ({
 				<LinkButton
 					icon={<StreamIcon />}
 					tooltip="STREAM"
-					className="jack-focus-2"
+					className="jack-focus-3"
 					onClick={handleStreamClick}
 				/>
 			</div>
@@ -64,16 +64,16 @@ const BucketDetailView: FunctionComponent<Props> = ({
 	>
 		{inRead && <>
 			<RowButton style={{ marginBottom: 13 }}
-				icon={<KvEntriesIcon className="small-icon"/>}
+				icon={<KvEntriesIcon className="small-icon" />}
 				label="KVENTRIES"
 				className="jack-focus-1"
 				selected={isKVEntriesSelect}
 				onClick={handleKVEntriesClick}
 			/>
 			<RowButton
-				icon={<StreamIcon className="small-icon"/>}
+				icon={<StreamIcon className="small-icon" />}
 				label="STREAM"
-				className="jack-focus-2"
+				className="jack-focus-3"
 				onClick={handleStreamClick}
 			/>
 		</>}

@@ -55,15 +55,20 @@ Easily manage your NATS core, streams and buckets, both from Desktop App or Web 
 The projects uses Go and Wails.io as to run the BE and React on Vite on FE.
 
 ### Prerequisites
-- Go 1.21
+- Go 1.27.4
 - Node 22
-- Wails.io
+- Wails v2.17.1 (the Makefile runs the pinned CLI with `go run`; no global installation is needed)
+- Linux desktop: GTK3 and WebKitGTK development packages.
+
+  ```sh
+  sudo apt-get install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev libwebkit2gtk-4.1-dev
+  ```
 
 To build and run the project locally:
 
 #### web app
 ```
-npm install
+npm --prefix frontend install
 make dev-web
 ```
 starts the application in web mode, using the `db` dir as persistent data directory
@@ -73,3 +78,11 @@ starts the application in web mode, using the `db` dir as persistent data direct
 make dev
 ```
 starts wails in development mode, building the application based on the underlying operating system
+
+`make dev` trusts the native webview's `wails.localhost` development host while preserving any additional `WAILS_DEV_ALLOWED_HOSTS`. Desktop mode uses the real backend even when `VITE_API_MOCK=true` is set for browser development.
+
+Use `make build` for a desktop production build and `make test` for Go tests.
+
+#### Docker
+
+`docker compose up -d` runs NATS 2.15.3 (plain and mutual TLS) and the published NUI `edge` image.

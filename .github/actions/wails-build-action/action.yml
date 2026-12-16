@@ -37,7 +37,7 @@ inputs:
   wails-version:
     description: "Wails version to use"
     required: false
-    default: "v2.12.0"
+    default: "v2.17.1"
   wails-build-webview2:
     description: "Webview2 installer method [download,embed,browser,error]"
     required: false
@@ -45,7 +45,7 @@ inputs:
   go-version:
     description: "Version of Go to use"
     required: false
-    default: "^1.18"
+    default: "1.27.4"
   node-version:
     description: "Node js version"
     required: false
@@ -137,7 +137,7 @@ runs:
       shell: bash
     - name: Install Linux Wails deps
       if: inputs.build == 'true' && runner.os == 'Linux'
-      run: sudo apt-get update && sudo apt-get install libgtk-3-0 libwebkit2gtk-4.0-dev libwebkit2gtk-4.1-dev gcc-aarch64-linux-gnu
+      run: sudo apt-get update && sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev libwebkit2gtk-4.1-dev gcc-aarch64-linux-gnu
       shell: bash
     - name: Install macOS Wails deps
       if: runner.os == 'macOS'
@@ -152,12 +152,12 @@ runs:
     - name: Build App Linux
       if: inputs.build == 'true' &&  runner.os == 'Linux' && inputs.gtk-40 == 'false'
       working-directory: ${{ inputs.app-working-directory }}
-      run: wails build --platform ${{inputs.build-platform}} -webview2 ${{inputs.wails-build-webview2}} -o ${{inputs.build-name}} --ldflags  "-X main.Version=${{inputs.app-version}}"
+      run: wails build --platform ${{inputs.build-platform}} -tags webkit2_41 -webview2 ${{inputs.wails-build-webview2}} -o ${{inputs.build-name}} --ldflags  "-X main.Version=${{inputs.app-version}}"
       shell: bash
     - name: Build App Linux GTK 40
       if: inputs.build == 'true' &&  runner.os == 'Linux' && inputs.gtk-40 == 'true'
       working-directory: ${{ inputs.app-working-directory }}
-      run: wails build --platform ${{inputs.build-platform}} -tags webkit2_41 -webview2 ${{inputs.wails-build-webview2}} -o ${{inputs.build-name}} --ldflags  "-X main.Version=${{inputs.app-version}}"
+      run: wails build --platform ${{inputs.build-platform}} -webview2 ${{inputs.wails-build-webview2}} -o ${{inputs.build-name}} --ldflags  "-X main.Version=${{inputs.app-version}}"
       shell: bash
     - name: Build Windows App
       if: inputs.build == 'true' && runner.os == 'Windows' && inputs.nsis == 'false'

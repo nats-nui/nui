@@ -6,8 +6,8 @@ import { BucketState } from "@/types/Bucket"
 import { AlertDialog, Button, FindInputHeader, OptionsCmp, VTable } from "@priolo/jack"
 import { useStore } from "@priolo/jon"
 import { FunctionComponent, useEffect } from "react"
-import BucketsIcon from "../../../../icons/cards/BucketsIcon"
-import { formatNumber } from "../../../../utils/string"
+import BucketsIcon from "@/icons/cards/BucketsIcon"
+import { formatNumber } from "@/utils/string"
 import { cardCls } from "@/themes"
 
 
