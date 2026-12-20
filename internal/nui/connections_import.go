@@ -5,6 +5,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/nats-nui/nui/internal/connection"
 	"github.com/nats-nui/nui/pkg/clicontext"
+	"slices"
 	"strings"
 	"time"
 )
@@ -43,6 +44,8 @@ func (a *App) ImportCliContextsFromPath(ctx context.Context, path string) (CliCo
 		return CliConnImportResponse{}, err
 	}
 
+	a.nui.connWriteMu.Lock()
+	defer a.nui.connWriteMu.Unlock()
 	allConnections, err := a.nui.ConnRepo.All()
 	if err != nil {
 		return CliConnImportResponse{}, err
@@ -53,28 +56,27 @@ func (a *App) ImportCliContextsFromPath(ctx context.Context, path string) (CliCo
 		CliContexts: make([]clicontext.ImportedContextEntry, 0),
 	}
 	for _, cliContext := range cliContexts {
-		select {
-		case <-ctx.Done():
-			return response, ctx.Err()
-		default:
-			response.CliContexts = append(response.CliContexts, cliContext)
-			if cliContext.Error != nil {
-				continue
-			}
-			newConn, err := a.importConnFromCliContext(cliContext, allConnections)
-			if err != nil {
-				return response, err
-			}
-			response.Connections = append(response.Connections, newConn)
+		if err := ctx.Err(); err != nil {
+			return response, err
 		}
+		response.CliContexts = append(response.CliContexts, cliContext)
+		if cliContext.Error != nil {
+			continue
+		}
+		newConn, err := a.importConnFromCliContext(cliContext, allConnections)
+		if err != nil {
+			return response, err
+		}
+		allConnections[newConn.Id] = &newConn
+		response.Connections = append(response.Connections, newConn)
 	}
 	return response, nil
 }
 
 func (a *App) importConnFromCliContext(cliContext clicontext.ImportedContextEntry, allConnections map[string]*connection.Connection) (connection.Connection, error) {
-	alreadyImported, isAlreadyImported := findAlreadyImported(cliContext, allConnections)
+	alreadyImported := findAlreadyImported(cliContext, allConnections)
 	newOne := parseFromCliContext(cliContext.Name, cliContext.ImportedContext)
-	if isAlreadyImported {
+	if alreadyImported != nil {
 		newOne.Subscriptions = alreadyImported.Subscriptions
 		newOne.Id = alreadyImported.Id
 	}
@@ -85,10 +87,17 @@ func (a *App) importConnFromCliContext(cliContext clicontext.ImportedContextEntr
 	if err != nil {
 		return connection.Connection{}, err
 	}
+	if alreadyImported != nil && (alreadyImported.Name != newOne.Name ||
+		!slices.Equal(alreadyImported.Hosts, newOne.Hosts) ||
+		alreadyImported.InboxPrefix != newOne.InboxPrefix ||
+		!slices.Equal(alreadyImported.Auth, newOne.Auth) ||
+		alreadyImported.TLSAuth != newOne.TLSAuth) {
+		a.nui.ConnPool.Invalidate(newOne.Id)
+	}
 	return newOne, nil
 }
 
-func findAlreadyImported(cliContext clicontext.ImportedContextEntry, connections map[string]*connection.Connection) (*connection.Connection, bool) {
+func findAlreadyImported(cliContext clicontext.ImportedContextEntry, connections map[string]*connection.Connection) *connection.Connection {
 	for _, conn := range connections {
 		if importType, _ := conn.GetMetadata(IMPORT_METADATA_KEY_TYPE); importType != IMPORT_TYPE_CLI {
 			continue
@@ -96,9 +105,9 @@ func findAlreadyImported(cliContext clicontext.ImportedContextEntry, connections
 		if importPath, _ := conn.GetMetadata(IMPORT_METADATA_KEY_PATH); importPath != cliContext.Path {
 			continue
 		}
-		return conn, true
+		return conn
 	}
-	return &connection.Connection{}, false
+	return nil
 }
 
 func parseFromCliContext(name string, cliContext clicontext.CliConnectionContext) connection.Connection {
