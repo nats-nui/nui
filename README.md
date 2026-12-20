@@ -24,6 +24,8 @@ Easily manage your NATS core, streams and buckets, both from Desktop App or Web 
 - KV Store management: View and create KV buckets
 - KV entries: view, filter and edit entries
 - KV entries history: acces each entry history to see past updates / deletes
+- Object store management with listing and file upload/download
+- File preview in Object store
 ---
 ### UI :computer:
 
@@ -34,8 +36,6 @@ Easily manage your NATS core, streams and buckets, both from Desktop App or Web 
 ### Coming soon...or later 😸
 
 - Streams backup / restore
-- Advanced stream and KV Stores operations
-- Server info and metrics
 
 ---
 # Get Started 🚀
