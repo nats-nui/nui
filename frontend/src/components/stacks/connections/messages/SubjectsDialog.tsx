@@ -27,7 +27,7 @@ const SubjectsDialog: FunctionComponent<Props> = ({
 
 	useEffect(() => {
 		if (!msgSa.subscriptionsOpen) return
-		const subs = msgSa.subscriptions ?? []
+		const subs = (msgSa.subscriptions ?? []).map(sub => ({ ...sub }))
 		setSubscriptions(subs.sort((s1, s2) => s1.subject.localeCompare(s2.subject)))
 		return () => { msgSo.setSubscriptionsOpen(false) }
 	}, [msgSa.subscriptionsOpen, msgSa.connectionId])
