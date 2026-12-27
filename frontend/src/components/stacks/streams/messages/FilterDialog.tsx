@@ -1,10 +1,10 @@
-import CheckRadioOnIcon from "@/icons/CheckRadioOnIcon"
 import { StreamMessagesStore } from "@/stores/stacks/streams/messages"
 import { StreamMessagesFilter } from "@/stores/stacks/streams/utils/filter"
 import { useStore } from "@priolo/jon"
+import dayjs from "dayjs"
 import { FunctionComponent, useEffect, useMemo, useState } from "react"
 import cls from "./FllterDialog.module.css"
-import { Button, DateTimeInput, Dialog, EditList, EditStringRow, IconToggle, ListMultiWithFilter, NumberInput, TitleAccordion } from "@priolo/jack"
+import { Button, DateTimeInput, Dialog, EditList, EditStringRow, ListMultiWithFilter, NumberInput, TitleAccordion } from "@priolo/jack"
 
 
 
@@ -46,12 +46,12 @@ const FilterDialog: FunctionComponent<Props> = ({
 	const hadleFirstSeqClick = () => {
 		const first = strMsgSa.stream.state?.firstSeq
 		if (first == null) return
-		setFilter({ ...filter, startSeq: first })
+		handleFilterPropChange({ byTime: false, startSeq: first })
 	}
 	const hadleLastSeqClick = () => {
 		const last = strMsgSa.stream.state?.lastSeq
 		if (last == null) return
-		setFilter({ ...filter, startSeq: last })
+		handleFilterPropChange({ byTime: false, startSeq: last })
 	}
 
 	// RENDER
@@ -62,6 +62,8 @@ const FilterDialog: FunctionComponent<Props> = ({
 
 	if (!filter) return null
 
+	const bySequence = !filter.byTime && filter.startSeq != null
+	const latest = !filter.byTime && !bySequence
 	const width = subjects.length > 15 && subjects[13].length > 49 ? 400 : 250
 	const firstSeq = strMsgSa.stream.state?.firstSeq ?? 0
 	const lastSeq = strMsgSa.stream.state?.lastSeq ?? 0
@@ -77,13 +79,17 @@ const FilterDialog: FunctionComponent<Props> = ({
 		>
 			<div className="jack-lyt-form var-dialog">
 
+				<label className="jack-cmp-h jack-lbl-prop">
+					<input type="radio" name={strMsgSa.uuid} checked={latest}
+						onChange={() => handleFilterPropChange({ byTime: false, startSeq: null })} />
+					LATEST MATCHING MESSAGES
+				</label>
 				<div className="jack-cmp-h">
-					<IconToggle
-						check={!filter.byTime}
-						onChange={select => handleFilterPropChange({ byTime: false })}
-						trueIcon={<CheckRadioOnIcon />}
-					/>
-					<div className="jack-lbl-prop">START</div>
+					<label className="jack-cmp-h jack-lbl-prop">
+						<input type="radio" name={strMsgSa.uuid} checked={bySequence}
+							onChange={() => handleFilterPropChange({ byTime: false, startSeq: filter.startSeq ?? firstSeq })} />
+						START SEQUENCE
+					</label>
 					<div style={{ flex: 1 }} />
 					<div style={{ display: "flex", alignItems: "center", gap: 2 }}>
 						[<Button onClick={hadleFirstSeqClick}>{firstSeq}</Button>
@@ -92,33 +98,31 @@ const FilterDialog: FunctionComponent<Props> = ({
 						]
 					</div>
 				</div>
-				<NumberInput
+				{bySequence && <NumberInput
 					style={{ flex: 1 }}
 					value={filter.startSeq}
 					onChange={(startSeq: number) => handleFilterPropChange({ startSeq })}
-				/>
+				/>}
 
-				<div className="jack-cmp-h">
-					<IconToggle
-						check={filter.byTime}
-						onChange={select => handleFilterPropChange({ byTime: true })}
-						trueIcon={<CheckRadioOnIcon />}
-					/>
-					<div className="jack-lbl-prop">TIME START</div>
-				</div>
-				<DateTimeInput
+				<label className="jack-cmp-h jack-lbl-prop">
+					<input type="radio" name={strMsgSa.uuid} checked={!!filter.byTime}
+						onChange={() => handleFilterPropChange({ byTime: true, startSeq: null })} />
+					START TIME (LOCAL)
+				</label>
+				{filter.byTime && <DateTimeInput
 					style={{ flex: 1 }}
 					value={filter.startTime}
 					onChange={(startTime: string) => handleFilterPropChange({ startTime })}
-				/>
+				/>}
 
 				<div className="lyt-v">
-					<div className="jack-lbl-prop">INTERVAL</div>
+					<div className="jack-lbl-prop">MESSAGE COUNT</div>
 					<NumberInput
 						style={{ flex: 1 }}
 						value={filter.interval}
 						onChange={(interval: number) => handleFilterPropChange({ interval })}
 					/>
+					{latest && <small>Use 1 for the last matching message.</small>}
 				</div>
 
 				<TitleAccordion title="SUBJECTS OF THE STREAM">
@@ -146,7 +150,7 @@ const FilterDialog: FunctionComponent<Props> = ({
 				</TitleAccordion>
 
 				<div className="cmp-footer">
-					<Button children="OK" onClick={handleApply} />
+					<Button children="OK" disabled={filter.byTime && (!filter.startTime || !dayjs(filter.startTime).isValid())} onClick={handleApply} />
 					<Button children="CANCEL" onClick={handleCancel} />
 				</div>
 

@@ -190,13 +190,13 @@ const ConnectionDetailForm: FunctionComponent<Props> = ({
         <TitleAccordion title="ADVANCED">
             <div className="jack-lbl-prop lbl-info-container">INBOX PREFIX
                 <TooltipWrapCmp className="lbl-info" children="?"
-                    content="The prefix of subject used to receive responses in req /reply"
+                    content="NATS generates reply inboxes under this prefix. Leave blank to use _INBOX."
                 />
             </div>
             <TextInput autoFocus
                 value={connection.inboxPrefix}
                 onChange={handleInboxPrefixChange}
-                placeholder="eg. _INBOX.>"
+                placeholder="e.g. _INBOX.stockdesk"
                 readOnly={inRead}
             />
         </TitleAccordion>
