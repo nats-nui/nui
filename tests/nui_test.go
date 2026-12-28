@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -558,6 +561,224 @@ func (s *NuiTestSuite) TestStreamMessagesIndexAdvanced() {
 	s.deleteSeqRange("seek_stream", 80, 120)
 	s.Equal([]uint64{121, 122, 123}, messageSeqs(s.streamMessages(connId, "seek_stream", "start_time="+gap+"&interval=3")))
 	s.ensureNoNuiConsumersPending(connId, "seek_stream")
+}
+
+func (s *NuiTestSuite) TestStreamMessagesBackwardFarFromTail() {
+	connId := s.defaultConn()
+	const subject = "orders.source-a.2024-01-15"
+
+	// A dense run of matches, all of them well before the end of the stream.
+	// seq 1-3000 match, 3001-6300 are noise.
+	s.emptyStream("tail_stream", subject, "noise")
+	s.publishN(subject, 3000)
+	s.publishN("noise", 3300)
+
+	requests := s.countRequests("$JS.API.STREAM.MSG.GET.tail_stream")
+	seqs := messageSeqs(s.streamMessages(connId, "tail_stream", "subjects="+subject+"&seq_start=6300&interval=-50"))
+	s.Require().Len(seqs, 50)
+	for i, seq := range seqs {
+		s.Equal(uint64(2951+i), seq)
+	}
+
+	// Each message read is a round trip, so the cost must follow the page size
+	// and not the number of matches in the stream.
+	count := requests()
+	s.Greater(count, 0)
+	s.Less(count, 100)
+	s.ensureNoNuiConsumersPending(connId, "tail_stream")
+}
+
+func (s *NuiTestSuite) TestStreamMessagesBackwardMixedDensity() {
+	connId := s.defaultConn()
+
+	// Two subjects with different densities, separated by noise:
+	// seq 1-300 mix.a, 301-700 noise, 701 mix.b, 702-1200 noise, 1201-1202 mix.a, 1203-1300 noise
+	s.emptyStream("mix_stream", "mix.a", "mix.b", "noise")
+	_, err := s.js.CreateStream(s.ctx, jetstream.StreamConfig{
+		Name:        "mix_direct",
+		Storage:     jetstream.MemoryStorage,
+		AllowDirect: true,
+		Sources:     []*jetstream.StreamSource{{Name: "mix_stream"}},
+	})
+	s.Require().NoError(err)
+	s.publishN("mix.a", 300)
+	s.publishN("noise", 400)
+	s.publishSubjects("mix.b")
+	s.publishN("noise", 499)
+	s.publishN("mix.a", 2)
+	s.publishN("noise", 98)
+
+	s.Require().Eventually(func() bool {
+		direct, err := s.js.Stream(s.ctx, "mix_direct")
+		return err == nil && direct.CachedInfo().State.Msgs == 1300
+	}, 5*time.Second, 20*time.Millisecond)
+
+	for _, name := range []string{"mix_stream", "mix_direct"} {
+		s.Equal([]uint64{299, 300, 701, 1201, 1202},
+			messageSeqs(s.streamMessages(connId, name, "subjects=mix.a,mix.b&interval=-5")), name)
+		s.Equal([]uint64{298, 299, 300},
+			messageSeqs(s.streamMessages(connId, name, "subjects=mix.a&seq_start=1200&interval=-3")), name)
+		s.Equal([]uint64{701},
+			messageSeqs(s.streamMessages(connId, name, "subjects=mix.b&interval=-3")), name)
+		s.Equal([]uint64{300, 701, 1201},
+			messageSeqs(s.streamMessages(connId, name, "subjects=mix.a,mix.b&seq_start=300&interval=3")), name)
+		s.streamMessages(connId, name, "subjects=mix.none&interval=-3").Length().IsEqual(0)
+		s.ensureNoNuiConsumersPending(connId, name)
+	}
+}
+
+func (s *NuiTestSuite) TestStreamMessagesBatch() {
+	connId := s.defaultConn()
+	const subject = "orders.source-a.2024-01-15"
+
+	// seq 1-3000 match, 3001-6300 are noise.
+	s.directStream("batch_stream", subject, "noise")
+	s.publishN(subject, 3000)
+	s.publishN("noise", 3300)
+
+	list := func(query string, maxRequests int) []uint64 {
+		requests := s.countRequests("$JS.API.DIRECT.GET.batch_stream.>")
+		batches := s.countRequests("$JS.API.DIRECT.GET.batch_stream")
+		seqs := messageSeqs(s.streamMessages(connId, "batch_stream", query))
+		s.LessOrEqual(requests()+batches(), maxRequests, query)
+		return seqs
+	}
+	seqRange := func(from, to uint64) []uint64 {
+		seqs := []uint64{}
+		for seq := from; seq <= to; seq++ {
+			seqs = append(seqs, seq)
+		}
+		return seqs
+	}
+
+	s.Equal(seqRange(6251, 6300), list("interval=-50", 1))
+	s.Equal(seqRange(1, 50), list("seq_start=1&interval=50", 1))
+	// more than one batch
+	s.Equal(seqRange(1, 1200), list("seq_start=1&interval=1200&subjects="+subject, 3))
+	// far from the end: first window, a few rounds of counts, located window
+	s.Equal(seqRange(2951, 3000), list("interval=-50&subjects="+subject, 50))
+	s.Equal(seqRange(2951, 3000), list("interval=-50&subjects=orders.*.>", 50))
+	// the same message matches both subjects
+	s.Equal(seqRange(2951, 3000), list("interval=-50&subjects=orders.>,"+subject, 100))
+	s.Empty(list("interval=-50&subjects=none", 15))
+	s.Empty(list("seq_start=3001&interval=50&subjects="+subject, 1))
+
+	// batch bookkeeping doesn't leak in the message headers
+	headers := s.streamMessages(connId, "batch_stream", "interval=-2").Value(0).Object().Value("headers").Object()
+	headers.NotContainsKey("Nats-Num-Pending")
+	headers.NotContainsKey("Nats-Last-Sequence")
+
+	time.Sleep(1100 * time.Millisecond)
+	now := time.Now().UTC().Format(time.RFC3339)
+	later := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	s.publishN(subject, 3)
+	s.Equal(seqRange(6301, 6303), list("interval=50&start_time="+now, 2))
+	s.Empty(list("interval=50&start_time="+later, 1))
+	s.ensureNoNuiConsumersPending(connId, "batch_stream")
+}
+
+func (s *NuiTestSuite) TestStreamMessagesBatchBackwardAcrossGaps() {
+	connId := s.defaultConn()
+
+	// Clusters of a rare subject, far from each other:
+	// seq 1-300 rare, 301-6300 noise, 6301-6303 rare, 6304-8303 noise
+	s.directStream("gap_stream", "rare", "noise")
+	s.publishN("rare", 300)
+	s.publishN("noise", 6000)
+	s.publishN("rare", 3)
+	s.publishN("noise", 2000)
+
+	batches := s.countRequests("$JS.API.DIRECT.GET.gap_stream")
+	seqs := messageSeqs(s.streamMessages(connId, "gap_stream", "interval=-50&subjects=rare"))
+	s.LessOrEqual(batches(), 50)
+	s.Require().Len(seqs, 50)
+	s.Equal(uint64(254), seqs[0])
+	s.Equal(uint64(300), seqs[46])
+	s.Equal([]uint64{6301, 6302, 6303}, seqs[47:])
+
+	// Evenly spread matches must not cost a request each: 1 every 40.
+	s.directStream("spread_stream", "spread.rare", "spread.noise")
+	for i := 0; i < 100; i++ {
+		s.publishSubjects("spread.rare")
+		s.publishN("spread.noise", 39)
+	}
+	batches = s.countRequests("$JS.API.DIRECT.GET.spread_stream")
+	seqs = messageSeqs(s.streamMessages(connId, "spread_stream", "interval=-50&subjects=spread.rare"))
+	s.LessOrEqual(batches(), 50)
+	s.Require().Len(seqs, 50)
+	s.Equal(uint64(50*40+1), seqs[0])
+	s.Equal(uint64(99*40+1), seqs[49])
+}
+
+// Compares the pages of streams made of random clusters with the expected ones.
+func (s *NuiTestSuite) TestStreamMessagesRandomPages() {
+	connId := s.defaultConn()
+	rnd := rand.New(rand.NewPCG(1, 2))
+	clusters := []int{1, 3, 40, 700}
+
+	s.emptyStream("rnd_single", "single.*")
+	s.directStream("rnd_batch", "batch.*")
+	bySeq := []string{""}
+	for len(bySeq) < 4000 {
+		name := []string{"a", "b", "c"}[rnd.IntN(3)]
+		for range 1 + rnd.IntN(clusters[rnd.IntN(len(clusters))]) {
+			bySeq = append(bySeq, name)
+			s.publishSubjects("single."+name, "batch."+name)
+		}
+	}
+	last := len(bySeq) - 1
+	for _, i := range rnd.Perm(last)[:100] {
+		s.deleteSeqs("rnd_single", uint64(i+1))
+		s.deleteSeqs("rnd_batch", uint64(i+1))
+		bySeq[i+1] = ""
+	}
+
+	for range 150 {
+		names := []string{"a", "b", "c"}
+		rnd.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
+		names = names[:1+rnd.IntN(2)]
+		start, limit := 1+rnd.IntN(last), 1+rnd.IntN(60)
+
+		backward, forward := []uint64{}, []uint64{}
+		for seq := start; seq >= 1 && len(backward) < limit; seq-- {
+			if slices.Contains(names, bySeq[seq]) {
+				backward = append(backward, uint64(seq))
+			}
+		}
+		slices.Reverse(backward)
+		for seq := start; seq <= last && len(forward) < limit; seq++ {
+			if slices.Contains(names, bySeq[seq]) {
+				forward = append(forward, uint64(seq))
+			}
+		}
+		for _, kind := range []string{"single", "batch"} {
+			query := fmt.Sprintf("seq_start=%d&subjects=%s.%s", start, kind, strings.Join(names, ","+kind+"."))
+			s.Equal(backward, messageSeqs(s.streamMessages(connId, "rnd_"+kind, fmt.Sprintf("%s&interval=-%d", query, limit))), query)
+			s.Equal(forward, messageSeqs(s.streamMessages(connId, "rnd_"+kind, fmt.Sprintf("%s&interval=%d", query, limit))), query)
+		}
+	}
+}
+
+func (s *NuiTestSuite) TestStreamMessagesBatchLimitedByBytes() {
+	connId := s.defaultConn()
+	_, err := s.js.CreateStream(s.ctx, jetstream.StreamConfig{
+		Name:        "big_stream",
+		Subjects:    []string{"big"},
+		Storage:     jetstream.FileStorage,
+		AllowDirect: true,
+	})
+	s.Require().NoError(err)
+	// file storage outlives the test server
+	defer s.js.DeleteStream(s.ctx, "big_stream")
+	payload := make([]byte, 512*1024)
+	for i := 0; i < 20; i++ {
+		_, err := s.js.Publish(s.ctx, "big", payload)
+		s.Require().NoError(err)
+	}
+
+	// 10MB don't fit in one batch: the listing must go on, not stop short.
+	seqs := messageSeqs(s.streamMessages(connId, "big_stream", "seq_start=1&interval=20"))
+	s.Len(seqs, 20)
 }
 
 func (s *NuiTestSuite) TestStreamMessagesDelete() {

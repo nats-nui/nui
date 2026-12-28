@@ -202,10 +202,8 @@ func (a *App) HandleIndexStreamMessages(c *fiber.Ctx) error {
 		return a.logAndFiberError(c, err, 422)
 	}
 
-	info, err := stream.Info(c.Context())
-	if err != nil {
-		return a.logAndFiberError(c, err, 500)
-	}
+	// just fetched together with the stream
+	info := stream.CachedInfo()
 
 	// If there are no messages in the stream, return an empty array without further processing
 	if info.State.Msgs == 0 {
@@ -232,24 +230,24 @@ func (a *App) HandleIndexStreamMessages(c *fiber.Ctx) error {
 		return c.JSON([]ws.NatsMsg{})
 	}
 
-	// Messages are read directly from the stream through the Get Message API
-	// (Stream.GetMsg), so no consumer is created. This is what allows browsing
-	// WorkQueue and Interest streams, where extra or overlapping consumers are
-	// forbidden by the server.
+	// Messages are read directly from the stream, so no consumer is created.
+	// This is what allows browsing WorkQueue and Interest streams, where extra or
+	// overlapping consumers are forbidden by the server.
+	reader := newStreamReader(js, stream)
 	var raw []*jetstream.RawStreamMsg
 	if timeStr := c.Query("start_time"); timeStr != "" {
 		t, err := time.Parse(time.RFC3339, timeStr)
 		if err != nil {
 			return a.logAndFiberError(c, err, 422)
 		}
-		startSeq, found, err := findSeqByTime(c.Context(), stream, info, t)
+		startSeq, found, err := reader.firstSeqSince(c.Context(), info, t)
 		if err != nil {
 			return a.logAndFiberError(c, err, 500)
 		}
 		if !found {
 			return c.JSON([]ws.NatsMsg{})
 		}
-		raw, err = collectForward(c.Context(), stream, startSeq, subjects, 0, limit)
+		raw, err = collectForward(c.Context(), reader, startSeq, subjects, 0, limit)
 		if err != nil {
 			return a.logAndFiberError(c, err, 500)
 		}
@@ -267,9 +265,9 @@ func (a *App) HandleIndexStreamMessages(c *fiber.Ctx) error {
 	querySeq = max(querySeq, 1)
 
 	if interval > 0 {
-		raw, err = collectForward(c.Context(), stream, uint64(querySeq), subjects, 0, limit)
+		raw, err = collectForward(c.Context(), reader, uint64(querySeq), subjects, 0, limit)
 	} else {
-		raw, err = collectBackward(c.Context(), stream, info, uint64(querySeq), subjects, limit)
+		raw, err = collectBackward(c.Context(), reader, info, uint64(querySeq), subjects, limit)
 	}
 	if err != nil {
 		return a.logAndFiberError(c, err, 500)
@@ -277,120 +275,219 @@ func (a *App) HandleIndexStreamMessages(c *fiber.Ctx) error {
 	return c.JSON(toNatsMsgs(raw))
 }
 
-// getNextMsg fetches the first message with a sequence >= fromSeq whose subject
-// matches subject (which may be a wildcard such as ">"). It relies on
-// Stream.GetMsg, which reads directly from the stream and creates no consumer,
-// so it works on any stream regardless of its retention policy. found is false
-// when no matching message exists at or after fromSeq.
-func getNextMsg(ctx context.Context, stream jetstream.Stream, fromSeq uint64, subject string) (*jetstream.RawStreamMsg, bool, error) {
-	if fromSeq < 1 {
-		fromSeq = 1
-	}
-	msg, err := stream.GetMsg(ctx, fromSeq, jetstream.WithGetMsgSubject(subject))
-	if err != nil {
-		if errors.Is(err, jetstream.ErrMsgNotFound) {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-	return msg, true, nil
+// subjectFeed holds the messages of one subject read ahead by collectForward.
+type subjectFeed struct {
+	subject string
+	queue   []*jetstream.RawStreamMsg
+	nextSeq uint64
+	done    bool
 }
 
-// collectForward returns messages matching one of subjects, in ascending
-// sequence order, starting at startSeq. When maxSeq > 0, messages beyond maxSeq
-// are excluded. When limit > 0, at most limit messages are returned. Gaps left
-// by deleted or expired messages are skipped naturally, since GetMsg jumps to
-// the next existing message. Each subject is only re-queried once its cached
-// candidate is consumed, so a single-subject browse costs one request per
-// returned message.
-func collectForward(ctx context.Context, stream jetstream.Stream, startSeq uint64, subjects []string, maxSeq uint64, limit int) ([]*jetstream.RawStreamMsg, error) {
-	msgs := make([]*jetstream.RawStreamMsg, 0, limit)
-	cursor := startSeq
-	if cursor < 1 {
-		cursor = 1
+func (f *subjectFeed) refill(ctx context.Context, reader *streamReader, maxSeq uint64, count int) error {
+	if maxSeq > 0 {
+		if f.nextSeq > maxSeq {
+			f.done = true
+			return nil
+		}
+		count = int(min(uint64(count), maxSeq-f.nextSeq+1))
 	}
-	candidates := make(map[string]*jetstream.RawStreamMsg, len(subjects))
-	exhausted := make(map[string]bool, len(subjects))
-	for {
-		if limit > 0 && len(msgs) >= limit {
+	msgs, more, err := reader.next(ctx, f.nextSeq, f.subject, count)
+	if err != nil {
+		return err
+	}
+	f.done = !more
+	for _, msg := range msgs {
+		if maxSeq > 0 && msg.Sequence > maxSeq {
+			f.done = true
 			break
 		}
+		f.queue = append(f.queue, msg)
+		f.nextSeq = msg.Sequence + 1
+	}
+	return nil
+}
+
+// collectForward returns at most limit messages matching one of subjects, in
+// ascending sequence order, starting at startSeq. When maxSeq > 0, messages
+// beyond maxSeq are excluded. Gaps left by deleted or expired messages are
+// skipped naturally, since reads jump to the next existing message.
+func collectForward(ctx context.Context, reader *streamReader, startSeq uint64, subjects []string, maxSeq uint64, limit int) ([]*jetstream.RawStreamMsg, error) {
+	// limit comes from the request, so don't trust it for a large allocation
+	msgs := make([]*jetstream.RawStreamMsg, 0, min(limit, 256))
+	feeds := make([]*subjectFeed, 0, len(subjects))
+	for _, subject := range subjects {
+		feeds = append(feeds, &subjectFeed{subject: subject, nextSeq: max(startSeq, 1)})
+	}
+	for len(msgs) < limit {
+		var empty []*subjectFeed
+		for _, feed := range feeds {
+			if len(feed.queue) == 0 && !feed.done {
+				empty = append(empty, feed)
+			}
+		}
+		err := inParallel(len(empty), func(i int) error {
+			return empty[i].refill(ctx, reader, maxSeq, limit-len(msgs))
+		})
+		if err != nil {
+			return nil, err
+		}
 		var best *jetstream.RawStreamMsg
-		for _, subject := range subjects {
-			if exhausted[subject] {
-				continue
-			}
-			cand := candidates[subject]
-			if cand == nil || cand.Sequence < cursor {
-				m, found, err := getNextMsg(ctx, stream, cursor, subject)
-				if err != nil {
-					return nil, err
-				}
-				if !found {
-					exhausted[subject] = true
-					delete(candidates, subject)
-					continue
-				}
-				cand = m
-				candidates[subject] = m
-			}
-			if best == nil || cand.Sequence < best.Sequence {
-				best = cand
+		for _, feed := range feeds {
+			if len(feed.queue) > 0 && (best == nil || feed.queue[0].Sequence < best.Sequence) {
+				best = feed.queue[0]
 			}
 		}
 		if best == nil {
 			break
 		}
-		if maxSeq > 0 && best.Sequence > maxSeq {
-			break
-		}
 		msgs = append(msgs, best)
-		cursor = best.Sequence + 1
+		// overlapping subjects can hold the same message
+		for _, feed := range feeds {
+			if len(feed.queue) > 0 && feed.queue[0].Sequence == best.Sequence {
+				feed.queue = feed.queue[1:]
+			}
+		}
 	}
 	return msgs, nil
 }
 
 // collectBackward returns up to limit messages matching one of subjects whose
 // sequence is <= startSeq, in ascending order (the tail of the match set). It
-// scans forward inside a window that grows until enough matches are found or the
-// beginning of the stream is reached, so it needs no consumer while still
-// honouring gaps and subject filters.
-func collectBackward(ctx context.Context, stream jetstream.Stream, info *jetstream.StreamInfo, startSeq uint64, subjects []string, limit int) ([]*jetstream.RawStreamMsg, error) {
-	firstSeq := info.State.FirstSeq
-	if startSeq < firstSeq {
-		return []*jetstream.RawStreamMsg{}, nil
-	}
-	upper := startSeq
-	if lastSeq := info.State.LastSeq; upper > lastSeq {
-		upper = lastSeq
-	}
+// scans adjacent windows from startSeq towards the beginning of the stream, so
+// it needs no consumer while still honouring gaps and subject filters. The first
+// window is as long as the page. If it isn't enough, the next one is located by
+// counting the matches when the server can do it, and by growing it otherwise.
+func collectBackward(ctx context.Context, reader *streamReader, info *jetstream.StreamInfo, startSeq uint64, subjects []string, limit int) ([]*jetstream.RawStreamMsg, error) {
+	firstSeq := max(info.State.FirstSeq, 1)
+	upper := min(startSeq, info.State.LastSeq)
+	// A window grown over a long stretch without matches can end up on a dense
+	// one, so cap how much of it is read.
+	maxRead := 4 * limit
 	window := uint64(limit)
-	for {
-		lo := firstSeq
-		if upper+1 > window {
-			if cand := upper + 1 - window; cand > firstSeq {
-				lo = cand
+	msgs := []*jetstream.RawStreamMsg{}
+	for first := true; upper >= firstSeq && len(msgs) < limit; first = false {
+		if !first && !reader.noBatch.Load() {
+			lo, matches, err := findWindowStart(ctx, reader, firstSeq, upper, subjects, uint64(limit-len(msgs)))
+			if err != nil {
+				return nil, err
 			}
+			page, err := collectForward(ctx, reader, lo, subjects, upper, int(matches))
+			if err != nil {
+				return nil, err
+			}
+			msgs = append(page, msgs...)
+			upper = lo - 1
+			continue
 		}
-		msgs, err := collectForward(ctx, stream, lo, subjects, upper, 0)
+		lo := firstSeq
+		if upper-firstSeq >= window {
+			lo = upper - window + 1
+		}
+		page, err := collectForward(ctx, reader, lo, subjects, upper, maxRead)
 		if err != nil {
 			return nil, err
 		}
-		if len(msgs) >= limit {
-			return msgs[len(msgs)-limit:], nil
+		if len(page) == maxRead && page[maxRead-1].Sequence < upper {
+			// Too dense: only the end of this window is needed, so restart from
+			// its last match with a small window.
+			upper, err = findLastSeq(ctx, reader, page[maxRead-1].Sequence, upper, subjects)
+			if err != nil {
+				return nil, err
+			}
+			window = uint64(limit)
+			continue
 		}
-		if lo == firstSeq {
-			return msgs, nil
+		msgs = append(page, msgs...)
+		upper = lo - 1
+		window *= 4
+		// The matches can all be far from the end of the stream: go straight to
+		// the last one instead of growing the window up to it.
+		if first && len(msgs) == 0 && reader.noBatch.Load() {
+			last, err := reader.lastSeq(ctx, subjects)
+			if err != nil {
+				return nil, err
+			}
+			if last < upper {
+				upper = last
+				window = uint64(limit)
+			}
 		}
-		window *= 2
 	}
+	if len(msgs) > limit {
+		msgs = msgs[len(msgs)-limit:]
+	}
+	return msgs, nil
+}
+
+// windowProbes is how many positions are tried at once to locate a window.
+const windowProbes = 8
+
+// findWindowStart returns a sequence such that [start, upper] holds at least
+// need matches and not many more, or firstSeq when there are fewer. It counts
+// the matches from several positions at once, because the time to locate the
+// window is all in the round trips.
+func findWindowStart(ctx context.Context, reader *streamReader, firstSeq, upper uint64, subjects []string, need uint64) (start, matches uint64, err error) {
+	// probes go from upper to firstSeq, at increasing distances
+	var probes []uint64
+	for distance := need; distance <= upper-firstSeq; distance *= 4 {
+		probes = append(probes, upper-distance+1)
+	}
+	probes = append(probes, firstSeq)
+
+	// the window starts in [tooMany, tooFew)
+	tooMany, tooFew := firstSeq, upper+1
+	tooManyMatches := uint64(0)
+	for {
+		// The matches after upper are not part of the window. Count them each
+		// time, since messages can arrive in the meantime.
+		counts, err := reader.countFrom(ctx, append([]uint64{upper + 1}, probes...), subjects)
+		if err != nil {
+			return 0, 0, err
+		}
+		for i, probe := range probes {
+			matches = counts[i+1] - min(counts[0], counts[i+1])
+			if probe == firstSeq || matches >= need {
+				tooMany, tooManyMatches = probe, matches
+				break
+			}
+			tooFew = probe
+		}
+		if tooManyMatches <= 2*need || tooFew <= tooMany+1 {
+			return tooMany, tooManyMatches, nil
+		}
+		// narrow it down with evenly spaced positions
+		probes = probes[:0]
+		step := max((tooFew-tooMany)/(windowProbes+1), 1)
+		for probe := tooFew - step; probe > tooMany && len(probes) < windowProbes; probe -= min(step, probe) {
+			probes = append(probes, probe)
+		}
+	}
+}
+
+// findLastSeq returns the sequence of the last message matching one of subjects
+// in [matchSeq, upper], using a binary search. matchSeq must be the sequence of
+// a matching message.
+func findLastSeq(ctx context.Context, reader *streamReader, matchSeq, upper uint64, subjects []string) (uint64, error) {
+	for matchSeq < upper {
+		mid := matchSeq + (upper-matchSeq+1)/2
+		next, err := collectForward(ctx, reader, mid, subjects, upper, 1)
+		if err != nil {
+			return 0, err
+		}
+		if len(next) == 0 {
+			upper = mid - 1
+			continue
+		}
+		matchSeq = next[0].Sequence
+	}
+	return matchSeq, nil
 }
 
 // findSeqByTime returns the sequence of the first message whose timestamp is at
 // or after t, using a binary search over the stream sequences (message
 // timestamps are monotonic with sequence). found is false when every message
 // predates t. It reads messages directly and creates no consumer.
-func findSeqByTime(ctx context.Context, stream jetstream.Stream, info *jetstream.StreamInfo, t time.Time) (uint64, bool, error) {
+func findSeqByTime(ctx context.Context, reader *streamReader, info *jetstream.StreamInfo, t time.Time) (uint64, bool, error) {
 	lo, hi := info.State.FirstSeq, info.State.LastSeq
 	if hi < lo {
 		return 0, false, nil
@@ -398,11 +495,11 @@ func findSeqByTime(ctx context.Context, stream jetstream.Stream, info *jetstream
 	var result uint64
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
-		msg, found, err := getNextMsg(ctx, stream, mid, ">")
+		msgs, _, err := reader.next(ctx, mid, ">", 1)
 		if err != nil {
 			return 0, false, err
 		}
-		if !found {
+		if len(msgs) == 0 {
 			// No message exists at or after mid, so any match is lower.
 			if mid == 0 {
 				break
@@ -410,6 +507,7 @@ func findSeqByTime(ctx context.Context, stream jetstream.Stream, info *jetstream
 			hi = mid - 1
 			continue
 		}
+		msg := msgs[0]
 		if msg.Time.Before(t) {
 			lo = msg.Sequence + 1
 			continue
