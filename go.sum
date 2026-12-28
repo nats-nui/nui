@@ -751,8 +751,10 @@ github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o
 github.com/stretchr/testify v1.8.4/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
-github.com/synadia-io/orbit.go/natsext v0.1.0 h1:U7Czpd7HmUcw8xjB3vXSK+wpYHG1MuHDGBDFiMH7Mdc=
-github.com/synadia-io/orbit.go/natsext v0.1.0/go.mod h1:V8eoJCjICUgbqgtikmit7v0oSM4sVK7OOaCLOvu9AEg=
+github.com/synadia-io/orbit.go/jetstreamext v0.2.1 h1:Yt6XibijE5GIjaK5FZ2o+nsfqZFeJsp8dIdX8aMpeXs=
+github.com/synadia-io/orbit.go/jetstreamext v0.2.1/go.mod h1:o9Xv8U3Obf4KfzM8YTD5C4ND9i0jYfT1qOeUa/7jWvM=
+github.com/synadia-io/orbit.go/natsext v0.1.2 h1:OVXqbV4W/UGnumv3iodczmq/EhcQMB16dAtjzWR7SYY=
+github.com/synadia-io/orbit.go/natsext v0.1.2/go.mod h1:eZpcii8ISOoT4mG52INXB3dc8Jc6ENkqLkWpTlmckIs=
 github.com/synadia-io/orbit.go/natssysclient v0.1.1 h1:/MJ5m7JElcUmrHP+vnNpHVt84c8EMTV1ljThLPdqpZo=
 github.com/synadia-io/orbit.go/natssysclient v0.1.1/go.mod h1:gwJa5BXeNJP/zyradmwokMaetfmMC9FN34lKD4il4aU=
 github.com/tailscale/depaware v0.0.0-20210622194025-720c4b409502/go.mod h1:p9lPsd+cx33L3H9nNoecRRxPssFKUwwI50I3pZ0yT+8=

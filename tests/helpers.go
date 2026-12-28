@@ -90,6 +90,31 @@ func (s *NuiTestSuite) emptyStream(name string, subjects ...string) (jetstream.S
 	return stream, err
 }
 
+// directStream allows direct reads, which NUI uses to read messages in batches.
+func (s *NuiTestSuite) directStream(name string, subjects ...string) {
+	_, err := s.js.CreateStream(s.ctx, jetstream.StreamConfig{
+		Name:        name,
+		Subjects:    subjects,
+		Storage:     jetstream.MemoryStorage,
+		AllowDirect: true,
+	})
+	s.Require().NoError(err)
+}
+
+// countRequests counts the requests sent to a JetStream API subject.
+func (s *NuiTestSuite) countRequests(subject string) (count func() int) {
+	sub, err := s.nc.SubscribeSync(subject)
+	s.Require().NoError(err)
+	s.Require().NoError(s.nc.Flush())
+	return func() int {
+		s.Require().NoError(s.nc.Flush())
+		pending, _, err := sub.Pending()
+		s.Require().NoError(err)
+		s.Require().NoError(sub.Unsubscribe())
+		return pending
+	}
+}
+
 func (s *NuiTestSuite) publishSubjects(subjects ...string) {
 	for _, subject := range subjects {
 		_, err := s.js.Publish(s.ctx, subject, []byte(subject))

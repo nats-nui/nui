@@ -150,14 +150,9 @@ const setup = {
 			store?: StreamMessagesStore
 		) => {
 			const name = store.state.stream?.config?.name
-			let pre = filter.interval < 0
+			const pre = filter.interval < 0
 
 			if (filter.startSeq < store.state.stream.state.firstSeq) return 0
-			if (filter.startSeq + filter.interval < store.state.stream.state.firstSeq) {
-				filter.interval = filter.startSeq - store.state.stream.state.firstSeq + 1
-				filter.startSeq = store.state.stream.state.firstSeq
-				pre = true
-			}
 			if (filter.interval == 0) return 0
 
 			// FETCH
@@ -180,18 +175,30 @@ const setup = {
 		},
 
 		fetchPrev: async (_?: void, store?: StreamMessagesStore) => {
-			const startSeq = store.state.messages[0].seqNum - 1
-			const interval = -store.state.filter.interval
-			if (interval == 0 || startSeq <= store.state.stream.state.firstSeq) return 0
+			const { filter, messages, stream } = store.state
+			// with an empty list there is no message to continue from: use the START of the filter
+			const startSeq = messages?.length > 0
+				? messages[0].seqNum - 1
+				: (filter.byTime ? null : filter.startSeq) ?? stream.state.lastSeq
+			const interval = -filter.interval
+			if (interval == 0) return 0
 			const subjects = [...store.state.filter.subjects, ...store.state.subjectsCustom]
 			return store.fetchWithFilter({ startSeq, interval, subjects })
 		},
 
 		fetchNext: async (_?: void, store?: StreamMessagesStore) => {
-			const startSeq = store.state.messages[store.state.messages.length - 1].seqNum + 1
-			const interval = store.state.filter.interval
+			const { filter, messages, stream } = store.state
+			const interval = filter.interval
 			if (interval == 0 /*|| startSeq >= store.state.stream.state.lastSeq*/) return 0
 			const subjects = [...store.state.filter.subjects, ...store.state.subjectsCustom]
+			// with an empty list there is no message to continue from: use the START of the filter
+			if (!messages?.length) {
+				return store.fetchWithFilter(filter.byTime
+					? { byTime: true, startTime: filter.startTime, interval, subjects }
+					: { startSeq: filter.startSeq ?? stream.state.lastSeq, interval, subjects }
+				)
+			}
+			const startSeq = messages[messages.length - 1].seqNum + 1
 			return store.fetchWithFilter({ startSeq, interval, subjects })
 		},
 
@@ -200,17 +207,19 @@ const setup = {
 
 			// normalizzo e setto il filtro
 			if (!filter.interval) filter.interval = 200
-			if (filter.startSeq == null && !filter.byTime) {
-				filter.startSeq = store.state.stream.state.lastSeq - filter.interval
-			}
+			const lastSeq = store.state.stream.state.lastSeq
+			if (filter.startSeq == null && !filter.byTime) filter.startSeq = lastSeq
 			store.setFilter(filter)
 
 			const filterToSend = { ...filter }
 			filterToSend.subjects = [...filter.subjects, ...store.state.subjectsCustom]
+			// START is on the last message unless the user moves it: looking forward from there
+			// would find nothing, so take the most recent matches instead
+			if (!filter.byTime && filter.startSeq >= lastSeq) filterToSend.interval = -filter.interval
 
 			// chiedo al BE 
-			const msgs = await strApi.messages(store.state.connectionId, store.state.stream.config.name, filterToSend, { store })
-			store.state.rangeTop = filter.startSeq ?? msgs?.[0]?.seqNum
+			const msgs = await strApi.messages(store.state.connectionId, store.state.stream.config.name, filterToSend, { store }) ?? []
+			store.state.rangeTop = msgs[0]?.seqNum ?? filter.startSeq
 			store.setMessages(msgs)
 		},
 
